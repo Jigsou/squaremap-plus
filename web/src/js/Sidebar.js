@@ -4,6 +4,8 @@ import { fetchJSON } from "./util/fetch.ts";
 import { MapTools } from "./MapTools.js";
 
 const COMPACT_STORAGE_KEY = "squaremap_compact_nameplates";
+const AUTO_COMPACT_KEY = "squaremap_auto_compact_overlap";
+const TRAILS_STORAGE_KEY = "squaremap_player_trails";
 
 function formatMcTime(ticks) {
     const totalMinutes = Math.floor(((ticks + 6000) % 24000) * (1440 / 24000));
@@ -40,6 +42,10 @@ class Sidebar {
     showSidebar;
     /** @type {boolean} */
     isOpen;
+    /** @type {boolean} */
+    autoCompactOverlap;
+    /** @type {boolean} */
+    trailsEnabled;
     /** @type {Fieldset} */
     worlds;
     /** @type {Fieldset} */
@@ -66,11 +72,13 @@ class Sidebar {
         this.showSidebar = show;
         this.isOpen = json.pinned === "pinned";
         this.selectedPlayerUuid = null;
+        this.autoCompactOverlap = localStorage.getItem(AUTO_COMPACT_KEY) !== "false";
+        this.trailsEnabled = localStorage.getItem(TRAILS_STORAGE_KEY) === "true";
 
         this.toggleButton = document.createElement("button");
         this.toggleButton.id = "sidebar-toggle";
         this.toggleButton.type = "button";
-        this.toggleButton.title = "Toggle menu";
+        this.toggleButton.title = "Toggle menu (M)";
         this.toggleButton.addEventListener("click", (e) => {
             e.stopPropagation();
             this.show(!this.isOpen);
@@ -197,6 +205,21 @@ class Sidebar {
         const settingsDiv = document.createElement("div");
         settingsDiv.id = "settings-content";
 
+        // Auto-compact overlapping players (default ON)
+        const autoCompactLabel = document.createElement("label");
+        const autoCompactBox = document.createElement("input");
+        autoCompactBox.type = "checkbox";
+        autoCompactBox.checked = this.autoCompactOverlap;
+        autoCompactBox.addEventListener("change", (e) => {
+            this.autoCompactOverlap = e.target.checked;
+            localStorage.setItem(AUTO_COMPACT_KEY, String(this.autoCompactOverlap));
+            S.playerList?.updateOverlapCompact();
+        });
+        autoCompactLabel.appendChild(autoCompactBox);
+        autoCompactLabel.appendChild(document.createTextNode("Auto-compact overlapping"));
+        settingsDiv.appendChild(autoCompactLabel);
+
+        // Global compact mode
         const compactLabel = document.createElement("label");
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
@@ -209,9 +232,26 @@ class Sidebar {
             localStorage.setItem(COMPACT_STORAGE_KEY, String(enabled));
         });
         compactLabel.appendChild(checkbox);
-        compactLabel.appendChild(document.createTextNode("Compact mode (name only)"));
+        compactLabel.appendChild(document.createTextNode("Always compact (name only)"));
         settingsDiv.appendChild(compactLabel);
 
+        // Player trails toggle
+        const trailsLabel = document.createElement("label");
+        const trailsBox = document.createElement("input");
+        trailsBox.type = "checkbox";
+        trailsBox.checked = this.trailsEnabled;
+        trailsBox.addEventListener("change", (e) => {
+            this.trailsEnabled = e.target.checked;
+            localStorage.setItem(TRAILS_STORAGE_KEY, String(this.trailsEnabled));
+            if (!this.trailsEnabled) {
+                S.playerList?.clearAllTrails();
+            }
+        });
+        trailsLabel.appendChild(trailsBox);
+        trailsLabel.appendChild(document.createTextNode("Player movement trails"));
+        settingsDiv.appendChild(trailsLabel);
+
+        // Update rate selector
         const intervalRow = document.createElement("div");
         intervalRow.className = "mc-setting-row";
         const intervalLabel = document.createElement("span");
@@ -240,6 +280,12 @@ class Sidebar {
         intervalRow.appendChild(select);
         settingsDiv.appendChild(intervalRow);
 
+        // Shortcuts legend
+        const shortcutsHint = document.createElement("div");
+        shortcutsHint.className = "mc-shortcuts-hint";
+        shortcutsHint.textContent = "Keys: M menu · R ruler · 1-3 worlds · Esc cancel";
+        settingsDiv.appendChild(shortcutsHint);
+
         this.settings.element.appendChild(settingsDiv);
         settingsPanel.appendChild(this.settings.element);
 
@@ -253,6 +299,37 @@ class Sidebar {
         this.lastStatsJson = null;
         this.statsTimer = window.setInterval(() => this.refreshStats(statsDiv, playerSelect, playerStatsDiv), 5000);
         this.refreshStats(statsDiv, playerSelect, playerStatsDiv);
+
+        // Keyboard shortcuts
+        this.keyHandler = (e) => {
+            const tag = e.target?.tagName;
+            if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") {
+                return;
+            }
+            if (e.key === "m" || e.key === "M") {
+                this.show(!this.isOpen);
+            } else if (e.key === "r" || e.key === "R") {
+                this.tools.setMeasuring(!this.tools.measuring);
+            } else if (e.key === "Escape") {
+                S.playerList?.followPlayerMarker(null);
+                if (this.tools.measuring) {
+                    this.tools.setMeasuring(false);
+                }
+                if (this.tools.pickingPortal) {
+                    this.tools.setPickingPortal(false);
+                }
+            } else if (e.key === "1" || e.key === "2" || e.key === "3") {
+                const idx = Number(e.key) - 1;
+                const worlds = S.worldList ? Array.from(S.worldList.worlds.values()) : [];
+                if (worlds[idx]) {
+                    S.playerList.clearPlayerMarkers();
+                    S.worldList.loadWorld(worlds[idx].name, (w) => {
+                        S.centerOn(w.spawn.x, w.spawn.z, w.zoom.def);
+                    });
+                }
+            }
+        };
+        window.addEventListener("keydown", this.keyHandler);
     }
     refreshStats(container, playerSelect, playerStatsDiv) {
         void fetchJSON("tiles/stats.json").then((json) => {
@@ -310,10 +387,11 @@ class Sidebar {
             container.innerHTML = '<div class="mc-stat-row"><span class="mc-stat-label">No players online</span></div>';
             return;
         }
+        const onFootCm = (p.walk_cm || 0) + (p.sprint_cm || 0);
         container.innerHTML = `
             <div class="mc-stat-row"><span class="mc-stat-label">Play Time</span><span>${formatPlayTime(p.play_time_ticks)}</span></div>
             <div class="mc-stat-row"><span class="mc-stat-label">Kills / Deaths</span><span>${p.mob_kills} / ${p.deaths}</span></div>
-            <div class="mc-stat-row"><span class="mc-stat-label">Walk / Sprint</span><span>${formatDistanceCm(p.walk_cm)} / ${formatDistanceCm(p.sprint_cm)}</span></div>
+            <div class="mc-stat-row"><span class="mc-stat-label">On Foot</span><span>${formatDistanceCm(onFootCm)}</span></div>
             <div class="mc-stat-row"><span class="mc-stat-label">Elytra</span><span>${formatDistanceCm(p.aviate_cm)}</span></div>
             <div class="mc-stat-row"><span class="mc-stat-label">Jumps</span><span>${p.jumps}</span></div>
         `;
@@ -327,6 +405,9 @@ class Sidebar {
         if (this.statsTimer != null) {
             clearInterval(this.statsTimer);
             this.statsTimer = null;
+        }
+        if (this.keyHandler) {
+            window.removeEventListener("keydown", this.keyHandler);
         }
         this.toggleButton.remove();
         this.sidebar.remove();

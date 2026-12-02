@@ -98,11 +98,28 @@ div.leaflet-marker-pane img {
     transition: all 0.25s;
 }
 
-/* Compact mode */
+/* AFK badge */
+.mc-afk-badge {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 0 3px;
+    font-size: 9px;
+    font-weight: 700;
+    background: #3a3214;
+    color: #ffaa00;
+    border: 1px solid #8a6412;
+    vertical-align: middle;
+}
+
+/* Compact mode (global or per-player overlap) */
 body.compact-nameplates .nameplate-container .head,
 body.compact-nameplates .nameplate-container .health,
 body.compact-nameplates .nameplate-container .armor,
-body.compact-nameplates .nameplate-container .player-stats {
+body.compact-nameplates .nameplate-container .player-stats,
+.nameplate-container.compact-overlap .head,
+.nameplate-container.compact-overlap .health,
+.nameplate-container.compact-overlap .armor,
+.nameplate-container.compact-overlap .player-stats {
     display: none !important;
 }
 
@@ -397,7 +414,7 @@ div.leaflet-control-layers.coordinates {
 #settings-content {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 6px;
     padding: 2px;
 }
 #settings-content label {
@@ -406,7 +423,7 @@ div.leaflet-control-layers.coordinates {
     gap: 8px;
     font-size: 12px;
     cursor: pointer;
-    padding: 4px;
+    padding: 3px 4px;
     user-select: none;
 }
 #settings-content input[type="checkbox"] {
@@ -421,6 +438,13 @@ div.leaflet-control-layers.coordinates {
     gap: 4px;
     padding: 4px;
     font-size: 12px;
+}
+.mc-shortcuts-hint {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 10px;
+    color: #888888;
+    padding: 4px;
+    border-top: 1px solid #2a2a2a;
 }
 .mc-select {
     background: #2b2b2b;

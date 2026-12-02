@@ -10,6 +10,8 @@ class MapTools {
     measurePoints;
     /** @type {L.LayerGroup} */
     measureLayer;
+    /** @type {L.Polyline | null} */
+    previewLine;
     /** @type {HTMLDivElement} */
     measureOutput;
     /** @type {HTMLButtonElement} */
@@ -30,11 +32,13 @@ class MapTools {
         this.pickingPortal = false;
         this.measurePoints = [];
         this.measureLayer = L.layerGroup().addTo(S.map);
+        this.previewLine = null;
 
         this.buildPortalSection(container);
         this.buildMeasureSection(container);
 
         S.map.on("click", (e) => this.onMapClick(e));
+        S.map.on("mousemove", (e) => this.onMouseMove(e));
     }
 
     buildPortalSection(container) {
@@ -81,13 +85,7 @@ class MapTools {
         this.pickBtn.className = "mc-btn";
         this.pickBtn.textContent = "Pick on Map";
         this.pickBtn.addEventListener("click", () => {
-            this.pickingPortal = !this.pickingPortal;
-            if (this.pickingPortal && this.measuring) {
-                this.setMeasuring(false);
-            }
-            this.pickBtn.classList.toggle("active", this.pickingPortal);
-            this.pickBtn.textContent = this.pickingPortal ? "Click map..." : "Pick on Map";
-            S.map.getContainer().style.cursor = this.pickingPortal ? "crosshair" : "";
+            this.setPickingPortal(!this.pickingPortal);
         });
 
         const copyBtn = document.createElement("button");
@@ -156,21 +154,43 @@ class MapTools {
         container.appendChild(fs);
     }
 
+    setPickingPortal(active) {
+        this.pickingPortal = active;
+        if (active && this.measuring) {
+            this.setMeasuring(false);
+        }
+        this.pickBtn.classList.toggle("active", active);
+        this.pickBtn.textContent = active ? "Click map..." : "Pick on Map";
+        S.map.getContainer().style.cursor = active ? "crosshair" : "";
+    }
+
     setMeasuring(active) {
         this.measuring = active;
         if (active && this.pickingPortal) {
-            this.pickingPortal = false;
-            this.pickBtn.classList.remove("active");
-            this.pickBtn.textContent = "Pick on Map";
+            this.setPickingPortal(false);
+        }
+        if (!active) {
+            this.clearPreviewLine();
+            if (this.measurePoints.length > 0) {
+                this.renderMeasureStats(null);
+            }
         }
         this.measureBtn.classList.toggle("active", active);
         this.measureBtn.textContent = active ? "Stop Measuring" : "Start Measuring";
         S.map.getContainer().style.cursor = active ? "crosshair" : "";
     }
 
+    clearPreviewLine() {
+        if (this.previewLine != null) {
+            this.previewLine.remove();
+            this.previewLine = null;
+        }
+    }
+
     clearMeasure() {
         this.measurePoints = [];
         this.measureLayer.clearLayers();
+        this.clearPreviewLine();
         this.measureOutput.innerHTML =
             '<div class="mc-stat-row"><span class="mc-stat-label">Distance</span><span>0 blocks</span></div>';
     }
@@ -196,6 +216,27 @@ class MapTools {
         this.portalOutput.innerHTML = `<span class="mc-stat-label">${res.label}</span><strong>X: ${res.x}, Z: ${res.z}</strong>`;
     }
 
+    onMouseMove(e) {
+        if (!this.measuring || this.measurePoints.length === 0) {
+            return;
+        }
+        const last = this.measurePoints[this.measurePoints.length - 1];
+        const latlngs = [last.latlng, e.latlng];
+        if (this.previewLine == null) {
+            this.previewLine = L.polyline(latlngs, {
+                color: "#ffdd66",
+                weight: 2,
+                dashArray: "5, 6",
+                opacity: 0.85,
+                interactive: false,
+            }).addTo(S.map);
+        } else {
+            this.previewLine.setLatLngs(latlngs);
+        }
+        const pt = S.toPoint(e.latlng);
+        this.renderMeasureStats({ x: Math.floor(pt.x), z: Math.floor(pt.y) });
+    }
+
     onMapClick(e) {
         const pt = S.toPoint(e.latlng);
         const x = Math.floor(pt.x);
@@ -204,10 +245,7 @@ class MapTools {
         if (this.pickingPortal) {
             this.inputX.value = String(x);
             this.inputZ.value = String(z);
-            this.pickingPortal = false;
-            this.pickBtn.classList.remove("active");
-            this.pickBtn.textContent = "Pick on Map";
-            S.map.getContainer().style.cursor = "";
+            this.setPickingPortal(false);
             this.updatePortalCalc();
             return;
         }
@@ -223,16 +261,26 @@ class MapTools {
         const latlngs = this.measurePoints.map((p) => p.latlng);
 
         if (latlngs.length >= 2) {
+            // Crisp Minecraft double-stroke line (dark border + bright gold core)
+            L.polyline(latlngs, {
+                color: "#0a0a0a",
+                weight: 5,
+                opacity: 0.85,
+                lineJoin: "round",
+                interactive: false,
+            }).addTo(this.measureLayer);
             L.polyline(latlngs, {
                 color: "#ffaa00",
-                weight: 2,
-                dashArray: "6, 4",
+                weight: 2.5,
+                opacity: 1,
+                lineJoin: "round",
+                interactive: false,
             }).addTo(this.measureLayer);
         }
 
         this.measurePoints.forEach((p, idx) => {
             L.circleMarker(p.latlng, {
-                radius: 4,
+                radius: 4.5,
                 color: "#0a0a0a",
                 weight: 2,
                 fillColor: idx === 0 ? "#55ff55" : "#ffaa00",
@@ -242,11 +290,19 @@ class MapTools {
                 .addTo(this.measureLayer);
         });
 
+        this.renderMeasureStats(null);
+    }
+
+    renderMeasureStats(cursorPt) {
         let totalBlocks = 0;
         for (let i = 1; i < this.measurePoints.length; i++) {
             const dx = this.measurePoints[i].x - this.measurePoints[i - 1].x;
             const dz = this.measurePoints[i].z - this.measurePoints[i - 1].z;
             totalBlocks += Math.hypot(dx, dz);
+        }
+        if (cursorPt && this.measurePoints.length > 0) {
+            const last = this.measurePoints[this.measurePoints.length - 1];
+            totalBlocks += Math.hypot(cursorPt.x - last.x, cursorPt.z - last.z);
         }
 
         const rounded = Math.round(totalBlocks);

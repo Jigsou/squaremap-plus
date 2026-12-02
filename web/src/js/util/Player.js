@@ -1,6 +1,9 @@
 import { S } from "../Squaremap.js";
 import L from "leaflet";
 
+const AFK_THRESHOLD_MS = 5 * 60 * 1000;
+const MAX_TRAIL_POINTS = 120;
+
 function formatSessionDuration(seconds) {
     if (seconds == null || seconds < 0) {
         return "";
@@ -45,6 +48,14 @@ class Player {
     tooltip;
     /** @type {L.Marker | null} */
     marker;
+    /** @type {number} */
+    lastMoveTime;
+    /** @type {boolean} */
+    isAfk;
+    /** @type {L.LatLng[]} */
+    trailPoints;
+    /** @type {L.Polyline | null} */
+    trailLine;
 
     /**
      * @param {PlayerData} json
@@ -54,6 +65,10 @@ class Player {
         this.uuid = json.uuid;
         this.world = json.world;
         this.displayName = json.display_name !== undefined ? json.display_name : json.name;
+        this.lastMoveTime = Date.now();
+        this.isAfk = false;
+        this.trailPoints = [];
+        this.trailLine = null;
         this.updatePosition(json);
         this.armor = json.armor;
         this.health = json.health;
@@ -71,6 +86,9 @@ class Player {
         });
         this.marker = null;
         this.syncMarker(json);
+    }
+    getDisplayHtml() {
+        return this.isAfk ? `${this.displayName} <span class="mc-afk-badge">AFK</span>` : this.displayName;
     }
     /**
      * @param {PlayerData} player
@@ -93,6 +111,12 @@ class Player {
                 }),
                 rotationAngle: 180 + this.position.yaw,
             });
+            this.marker.on("click", (e) => {
+                if (S.sidebar?.tools && (S.sidebar.tools.measuring || S.sidebar.tools.pickingPortal)) {
+                    L.DomEvent.stopPropagation(e);
+                    S.sidebar.tools.onMapClick({ latlng: this.marker.getLatLng() });
+                }
+            });
             if (world.player_tracker.nameplates.enabled) {
                 this.updateNameplate(player);
                 this.marker.bindTooltip(this.tooltip);
@@ -109,6 +133,47 @@ class Player {
         if (!S.playerList.markers.has(this.uuid)) {
             this.marker.addTo(S.layerControl.playersLayer);
             S.playerList.markers.set(this.uuid, this.marker);
+        }
+
+        this.syncTrail(latlng);
+    }
+    syncTrail(latlng) {
+        const enabled = S.sidebar?.trailsEnabled;
+        if (!enabled) {
+            this.clearTrail();
+            return;
+        }
+        const last = this.trailPoints[this.trailPoints.length - 1];
+        if (!last || Math.hypot(last.lat - latlng.lat, last.lng - latlng.lng) > 0.0001) {
+            this.trailPoints.push(latlng);
+            if (this.trailPoints.length > MAX_TRAIL_POINTS) {
+                this.trailPoints.shift();
+            }
+        }
+        if (this.trailPoints.length >= 2) {
+            if (this.trailLine == null) {
+                this.trailLine = L.polyline(this.trailPoints, {
+                    color: "#55ff55",
+                    weight: 2,
+                    opacity: 0.65,
+                    interactive: false,
+                }).addTo(S.layerControl.playersLayer);
+            } else {
+                this.trailLine.setLatLngs(this.trailPoints);
+            }
+        }
+    }
+    clearTrail() {
+        if (this.trailLine != null) {
+            this.trailLine.remove();
+            this.trailLine = null;
+        }
+        this.trailPoints = [];
+    }
+    setOverlapCompact(compact) {
+        const content = this.tooltip?.getContent();
+        if (content && content.classList) {
+            content.classList.toggle("compact-overlap", compact);
         }
     }
     getHeadUrl() {
@@ -167,7 +232,7 @@ class Player {
 
         const displayName = document.createElement("span");
         displayName.classList.add("display-name");
-        displayName.innerHTML = this.displayName;
+        displayName.innerHTML = this.getDisplayHtml();
         col2.appendChild(displayName);
 
         if (S.worldList.curWorld.player_tracker.nameplates.show_health && player.health != null) {
@@ -246,8 +311,9 @@ class Player {
         /** @type {HTMLSpanElement} */
         const displayName = this.tooltip.getContent().querySelectorAll(".display-name")[0];
 
-        if (displayName.innerHTML !== this.displayName) {
-            displayName.innerHTML = this.displayName;
+        const wantedHtml = this.getDisplayHtml();
+        if (displayName.innerHTML !== wantedHtml) {
+            displayName.innerHTML = wantedHtml;
         }
         if (head && head.dataset.fallback !== "1") {
             const headSrc = this.getHeadUrl();
@@ -278,8 +344,22 @@ class Player {
      * @param {PlayerData} player
      */
     update(player) {
+        const prevPos = this.position;
+        const prevWorld = this.world;
         this.updatePosition(player);
         this.world = player.world;
+        if (prevWorld !== this.world) {
+            this.clearTrail();
+            this.lastMoveTime = Date.now();
+        } else if (
+            prevPos &&
+            this.position &&
+            (prevPos.x !== this.position.x || prevPos.z !== this.position.z)
+        ) {
+            this.lastMoveTime = Date.now();
+        }
+        this.isAfk = Date.now() - this.lastMoveTime >= AFK_THRESHOLD_MS;
+
         this.armor = player.armor;
         this.health = player.health;
         this.ping = player.ping;
@@ -293,6 +373,12 @@ class Player {
             const img = link.getElementsByTagName("img")[0];
             const span = link.getElementsByTagName("span")[0];
             const meta = link.querySelector(".mc-player-meta");
+            if (span != null) {
+                const wantedHtml = this.getDisplayHtml();
+                if (span.innerHTML !== wantedHtml) {
+                    span.innerHTML = wantedHtml;
+                }
+            }
             if (meta != null) {
                 meta.textContent = this.formatSidebarMeta();
             }
@@ -308,6 +394,7 @@ class Player {
         this.updateNameplate(player);
     }
     removeMarker() {
+        this.clearTrail();
         const marker = this.marker;
         if (marker == null) {
             S.playerList.markers.delete(this.uuid);

@@ -44,12 +44,51 @@ class PlayerList {
                     this.panToPlayer(player, false);
                 }
             }
+            this.updateOverlapCompact();
+        });
+        S.map.on("moveend", () => {
+            this.updateOverlapCompact();
         });
         S.map.on("dragstart", () => {
             if (this.following != null) {
                 this.followPlayerMarker(null);
             }
         });
+    }
+    updateOverlapCompact() {
+        const autoCompact = S.sidebar?.autoCompactOverlap ?? true;
+        const visible = [];
+        for (const player of this.players.values()) {
+            if (player.marker != null) {
+                visible.push({
+                    player,
+                    pt: S.map.latLngToContainerPoint(player.marker.getLatLng()),
+                });
+            }
+        }
+        if (!autoCompact || visible.length < 2) {
+            visible.forEach(({ player }) => player.setOverlapCompact(false));
+            return;
+        }
+        const overlapping = new Set();
+        for (let i = 0; i < visible.length; i++) {
+            for (let j = i + 1; j < visible.length; j++) {
+                const dx = Math.abs(visible[i].pt.x - visible[j].pt.x);
+                const dy = Math.abs(visible[i].pt.y - visible[j].pt.y);
+                if (dx < 120 && dy < 48) {
+                    overlapping.add(visible[i].player.uuid);
+                    overlapping.add(visible[j].player.uuid);
+                }
+            }
+        }
+        visible.forEach(({ player }) => {
+            player.setOverlapCompact(overlapping.has(player.uuid));
+        });
+    }
+    clearAllTrails() {
+        for (const player of this.players.values()) {
+            player.clearTrail();
+        }
     }
     tick() {
         const update = () => {
@@ -127,7 +166,7 @@ class PlayerList {
 
         const span = document.createElement("span");
         span.className = "mc-player-name";
-        span.innerHTML = player.displayName;
+        span.innerHTML = player.getDisplayHtml();
 
         const meta = document.createElement("span");
         meta.className = "mc-player-meta";
@@ -188,7 +227,7 @@ class PlayerList {
                 player.update(players[i]);
                 if (oldDisplayName !== player.displayName) {
                     needsSort = true;
-                    document.getElementById(player.uuid).getElementsByTagName("span")[0].innerHTML = player.displayName;
+                    document.getElementById(player.uuid).getElementsByTagName("span")[0].innerHTML = player.getDisplayHtml();
                 }
             }
             playersToRemove.remove(players[i].uuid);
@@ -229,6 +268,8 @@ class PlayerList {
                 }
             }
         }
+
+        this.updateOverlapCompact();
     }
     clearPlayerMarkers() {
         const playersToRemove = Array.from(this.players.keys());
