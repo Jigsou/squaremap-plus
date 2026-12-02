@@ -32,6 +32,8 @@ repositories {
   maven("https://repo.papermc.io/repository/maven-public/") {
     content {
       includeGroup("io.papermc.paper")
+      includeGroup("net.md-5")
+      includeGroup("org.spigotmc")
     }
   }
   maven("https://cursemaven.com") {
