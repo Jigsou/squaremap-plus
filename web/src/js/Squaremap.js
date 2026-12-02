@@ -78,13 +78,15 @@ class SquaremapMap {
             this.tick();
             this.tick_count++;
         }
-        setTimeout(() => this.loop(), 1000);
+        setTimeout(() => this.loop(), 500);
     }
     tick() {
-        // tick player tracker
+        // tick player tracker (2x faster: every 500ms)
         this.playerList.tick();
-        // tick world
-        this.worldList.curWorld.tick();
+        // tick world at standard 1s cadence
+        if (this.tick_count % 2 === 0) {
+            this.worldList.curWorld.tick();
+        }
     }
     init() {
         void fetchJSON("tiles/settings.json").then(
