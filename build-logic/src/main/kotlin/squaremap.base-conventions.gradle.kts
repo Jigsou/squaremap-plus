@@ -29,6 +29,11 @@ repositories {
   maven("https://central.sonatype.com/repository/maven-snapshots/") {
     mavenContent { snapshotsOnly() }
   }
+  maven("https://repo.papermc.io/repository/maven-public/") {
+    content {
+      includeGroup("io.papermc.paper")
+    }
+  }
   maven("https://cursemaven.com") {
     content {
       includeGroup("curse.maven")
