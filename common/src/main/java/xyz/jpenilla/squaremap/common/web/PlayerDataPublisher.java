@@ -4,8 +4,11 @@ import com.google.inject.Inject;
 import com.google.inject.Provider;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import net.kyori.adventure.text.flattener.ComponentFlattener;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,7 +43,9 @@ public final class PlayerDataPublisher implements Runnable {
     private final WebJsonStore jsonStore;
     private final GlobalBackgroundExecutor executor;
     private final ServerStatsPublisher serverStatsPublisher;
+    private final Map<UUID, Long> sessionStartTimes = new HashMap<>();
     private @Nullable Map<String, Object> lastData = null;
+    private long runCount = 0;
 
     @Inject
     private PlayerDataPublisher(
@@ -65,7 +70,11 @@ public final class PlayerDataPublisher implements Runnable {
 
     @Override
     public void run() {
-        this.serverStatsPublisher.run();
+        if (this.runCount % 20 == 0) {
+            this.serverStatsPublisher.run();
+        }
+        this.runCount++;
+
         final @Nullable Map<String, Object> prev = this.lastData;
         final Map<String, Object> data = this.collectData();
         this.lastData = data;
@@ -80,6 +89,8 @@ public final class PlayerDataPublisher implements Runnable {
 
     private Map<String, Object> collectData() {
         final List<Object> players = new ArrayList<>();
+        final Set<UUID> onlineUuids = new HashSet<>();
+        final long nowMs = System.currentTimeMillis();
 
         final HtmlComponentSerializer htmlComponentSerializer = HtmlComponentSerializer.withFlattener(this.flattener.get());
 
@@ -87,6 +98,10 @@ public final class PlayerDataPublisher implements Runnable {
             final WorldConfig worldConfig = this.configManager.worldConfig(world);
 
             world.players().forEach(player -> {
+                final UUID uuid = player.getUUID();
+                onlineUuids.add(uuid);
+                final long startMs = this.sessionStartTimes.computeIfAbsent(uuid, k -> nowMs);
+
                 if (worldConfig.PLAYER_TRACKER_HIDE_SPECTATORS && player.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
                     return;
                 }
@@ -106,10 +121,11 @@ public final class PlayerDataPublisher implements Runnable {
                 if (worldConfig.PLAYER_TRACKER_USE_DISPLAY_NAME) {
                     playerEntry.put("display_name", htmlComponentSerializer.serialize(this.playerManager.displayName(player)));
                 }
-                playerEntry.put("uuid", player.getUUID().toString().replace("-", ""));
+                playerEntry.put("uuid", uuid.toString().replace("-", ""));
                 playerEntry.put("world", worldName);
                 playerEntry.put("dimension", worldName);
                 playerEntry.put("ping", player.connection.latency());
+                playerEntry.put("session_seconds", Math.max(0L, (nowMs - startMs) / 1000L));
                 playerEntry.put("xp_level", player.experienceLevel);
                 playerEntry.put("biome", biomeName(world, player));
                 if (worldConfig.PLAYER_TRACKER_ENABLED) {
@@ -127,6 +143,8 @@ public final class PlayerDataPublisher implements Runnable {
                 players.add(playerEntry);
             });
         });
+
+        this.sessionStartTimes.keySet().retainAll(onlineUuids);
 
         final Map<String, Object> map = new HashMap<>();
 

@@ -12,6 +12,24 @@ function formatMcTime(ticks) {
     return `${isDay ? "Day" : "Night"} ${hours}:${minutes}`;
 }
 
+function formatPlayTime(ticks) {
+    const totalSeconds = Math.floor((ticks || 0) / 20);
+    const hours = Math.floor(totalSeconds / 3600);
+    const mins = Math.floor((totalSeconds % 3600) / 60);
+    if (hours > 0) {
+        return `${hours}h ${mins}m`;
+    }
+    return `${mins}m`;
+}
+
+function formatDistanceCm(cm) {
+    const meters = (cm || 0) / 100;
+    if (meters >= 1000) {
+        return `${(meters / 1000).toFixed(2)} km`;
+    }
+    return `${Math.round(meters)} m`;
+}
+
 class Sidebar {
     /** @type {HTMLDivElement} */
     sidebar;
@@ -26,11 +44,15 @@ class Sidebar {
     /** @type {Fieldset} */
     players;
     /** @type {Fieldset} */
+    playerStats;
+    /** @type {Fieldset} */
     stats;
     /** @type {Fieldset} */
     settings;
     /** @type {number | null} */
     statsTimer;
+    /** @type {string | null} */
+    selectedPlayerUuid;
 
     /**
      * @param {Settings_UI_Sidebar} json
@@ -40,6 +62,7 @@ class Sidebar {
         this.sidebar = S.createElement("div", "sidebar", this);
         this.showSidebar = show;
         this.isOpen = json.pinned === "pinned";
+        this.selectedPlayerUuid = null;
 
         this.toggleButton = document.createElement("button");
         this.toggleButton.id = "sidebar-toggle";
@@ -73,6 +96,9 @@ class Sidebar {
         const mapPanel = document.createElement("div");
         mapPanel.className = "mc-tab-panel active";
 
+        const playerStatsPanel = document.createElement("div");
+        playerStatsPanel.className = "mc-tab-panel";
+
         const statsPanel = document.createElement("div");
         statsPanel.className = "mc-tab-panel";
 
@@ -81,7 +107,8 @@ class Sidebar {
 
         const tabDefs = [
             { label: "Map", panel: mapPanel },
-            { label: "Stats", panel: statsPanel },
+            { label: "Players", panel: playerStatsPanel },
+            { label: "Server", panel: statsPanel },
             { label: "Settings", panel: settingsPanel },
         ];
 
@@ -102,12 +129,31 @@ class Sidebar {
 
         this.sidebar.appendChild(tabsBar);
 
+        // Map tab
         this.worlds = new Fieldset("worlds", json.world_list_label);
         mapPanel.appendChild(this.worlds.element);
 
         this.players = new Fieldset("players", json.player_list_label.replace(/{cur}/g, 0).replace(/{max}/g, 0));
         mapPanel.appendChild(this.players.element);
 
+        // Player Stats tab
+        this.playerStats = new Fieldset("player-stats-box", "In-Game Stats");
+        const playerSelect = document.createElement("select");
+        playerSelect.className = "mc-select";
+        playerSelect.style.marginBottom = "6px";
+        playerSelect.style.width = "100%";
+        playerSelect.addEventListener("change", (e) => {
+            this.selectedPlayerUuid = e.target.value;
+            this.renderPlayerStats(playerStatsDiv, this.lastStatsJson);
+        });
+        const playerStatsDiv = document.createElement("div");
+        playerStatsDiv.id = "player-stats-content";
+        playerStatsDiv.textContent = "No players online";
+        this.playerStats.element.appendChild(playerSelect);
+        this.playerStats.element.appendChild(playerStatsDiv);
+        playerStatsPanel.appendChild(this.playerStats.element);
+
+        // Server Stats tab
         this.stats = new Fieldset("server-stats", "Server Stats");
         const statsDiv = document.createElement("div");
         statsDiv.id = "server-stats-content";
@@ -115,11 +161,11 @@ class Sidebar {
         this.stats.element.appendChild(statsDiv);
         statsPanel.appendChild(this.stats.element);
 
+        // Settings tab
         this.settings = new Fieldset("settings", "Display & Refresh");
         const settingsDiv = document.createElement("div");
         settingsDiv.id = "settings-content";
 
-        // Compact mode
         const compactLabel = document.createElement("label");
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
@@ -135,7 +181,6 @@ class Sidebar {
         compactLabel.appendChild(document.createTextNode("Compact mode (name only)"));
         settingsDiv.appendChild(compactLabel);
 
-        // Update interval selector
         const intervalRow = document.createElement("div");
         intervalRow.className = "mc-setting-row";
         const intervalLabel = document.createElement("span");
@@ -168,22 +213,22 @@ class Sidebar {
         settingsPanel.appendChild(this.settings.element);
 
         this.sidebar.appendChild(mapPanel);
+        this.sidebar.appendChild(playerStatsPanel);
         this.sidebar.appendChild(statsPanel);
         this.sidebar.appendChild(settingsPanel);
 
         this.show(this.isOpen);
 
-        this.statsTimer = window.setInterval(() => this.refreshStats(statsDiv), 2000);
-        this.refreshStats(statsDiv);
+        this.lastStatsJson = null;
+        this.statsTimer = window.setInterval(() => this.refreshStats(statsDiv, playerSelect, playerStatsDiv), 5000);
+        this.refreshStats(statsDiv, playerSelect, playerStatsDiv);
     }
-    /**
-     * @param {HTMLDivElement} container
-     */
-    refreshStats(container) {
+    refreshStats(container, playerSelect, playerStatsDiv) {
         void fetchJSON("tiles/stats.json").then((json) => {
             if (!json) {
                 return;
             }
+            this.lastStatsJson = json;
             const tpsColor = json.tps >= 19 ? "#55ff55" : json.tps >= 15 ? "#ffaa00" : "#ff5555";
             const curWorldName = S.worldList?.curWorld?.name;
             const worldStats = curWorldName && json.worlds ? json.worlds[curWorldName] : null;
@@ -202,7 +247,52 @@ class Sidebar {
             }
             html += `<div class="mc-stat-row"><span class="mc-stat-label">Total Chunks</span><span>${json.total_loaded_chunks}</span></div>`;
             container.innerHTML = html;
+
+            this.syncPlayerSelect(playerSelect, json);
+            this.renderPlayerStats(playerStatsDiv, json);
         });
+    }
+    syncPlayerSelect(selectEl, json) {
+        const players = json && json.players ? json.players : {};
+        const uuids = Object.keys(players);
+        if (uuids.length === 0) {
+            selectEl.style.display = "none";
+            this.selectedPlayerUuid = null;
+            return;
+        }
+        selectEl.style.display = "block";
+        if (!this.selectedPlayerUuid || !players[this.selectedPlayerUuid]) {
+            this.selectedPlayerUuid = uuids[0];
+        }
+        selectEl.innerHTML = "";
+        uuids.forEach((uuid) => {
+            const opt = document.createElement("option");
+            opt.value = uuid;
+            opt.textContent = players[uuid].name;
+            if (uuid === this.selectedPlayerUuid) {
+                opt.selected = true;
+            }
+            selectEl.appendChild(opt);
+        });
+    }
+    renderPlayerStats(container, json) {
+        const players = json && json.players ? json.players : {};
+        const p = this.selectedPlayerUuid ? players[this.selectedPlayerUuid] : null;
+        if (!p) {
+            container.innerHTML = '<div class="mc-stat-row"><span class="mc-stat-label">No players online</span></div>';
+            return;
+        }
+        container.innerHTML = `
+            <div class="mc-stat-row"><span class="mc-stat-label">Play Time</span><span>${formatPlayTime(p.play_time_ticks)}</span></div>
+            <div class="mc-stat-row"><span class="mc-stat-label">Deaths</span><span>${p.deaths}</span></div>
+            <div class="mc-stat-row"><span class="mc-stat-label">Mob Kills</span><span>${p.mob_kills}</span></div>
+            <div class="mc-stat-row"><span class="mc-stat-label">Player Kills</span><span>${p.player_kills}</span></div>
+            <div class="mc-stat-row"><span class="mc-stat-label">Walked</span><span>${formatDistanceCm(p.walk_cm)}</span></div>
+            <div class="mc-stat-row"><span class="mc-stat-label">Sprinted</span><span>${formatDistanceCm(p.sprint_cm)}</span></div>
+            <div class="mc-stat-row"><span class="mc-stat-label">Elytra</span><span>${formatDistanceCm(p.aviate_cm)}</span></div>
+            <div class="mc-stat-row"><span class="mc-stat-label">Jumps</span><span>${p.jumps}</span></div>
+            <div class="mc-stat-row"><span class="mc-stat-label">Damage Dealt</span><span>${Math.round((p.damage_dealt || 0) / 10)}</span></div>
+        `;
     }
     show(show) {
         this.isOpen = show;

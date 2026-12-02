@@ -95,11 +95,16 @@ class PlayerList {
         head.src = player.getHeadUrl();
         head.onerror = () => {
             head.onerror = null;
-            head.src = `https://mc-heads.net/avatar/${encodeURIComponent(player.name)}/16`;
+            head.src = player.getFallbackHeadUrl();
         };
 
         const span = document.createElement("span");
+        span.className = "mc-player-name";
         span.innerHTML = player.displayName;
+
+        const meta = document.createElement("span");
+        meta.className = "mc-player-meta";
+        meta.textContent = player.formatSidebarMeta();
 
         const link = S.createElement("a", player.uuid, this);
         link.onclick = function (e) {
@@ -110,6 +115,7 @@ class PlayerList {
         };
         link.appendChild(head);
         link.appendChild(span);
+        link.appendChild(meta);
         const fieldset = S.sidebar.players.element;
         fieldset.appendChild(link);
         Array.from(fieldset.getElementsByTagName("a"))

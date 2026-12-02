@@ -7,6 +7,9 @@ import java.util.HashMap;
 import java.util.Map;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.stats.ServerStatsCounter;
+import net.minecraft.stats.Stats;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.checkerframework.framework.qual.DefaultQualifier;
@@ -55,6 +58,7 @@ public final class ServerStatsPublisher implements Runnable {
     private Map<String, Object> collectData() {
         final Map<String, Object> map = new HashMap<>();
         final Map<String, Object> worlds = new HashMap<>();
+        final Map<String, Object> playerStats = new HashMap<>();
         final Collection<ServerLevel> levels = this.serverAccess.levels();
 
         int totalChunks = 0;
@@ -72,6 +76,22 @@ public final class ServerStatsPublisher implements Runnable {
             worldStats.put("weather", world.isThundering() ? "thunder" : (world.isRaining() ? "rain" : "clear"));
             worldStats.put("loaded_chunks", loadedChunks);
             worlds.put(WorldIdentifiers.webName(world), worldStats);
+
+            for (final ServerPlayer player : world.players()) {
+                final ServerStatsCounter counter = player.getStats();
+                final Map<String, Object> pStats = new HashMap<>();
+                pStats.put("name", player.getGameProfile().name());
+                pStats.put("play_time_ticks", counter.getValue(Stats.CUSTOM.get(Stats.PLAY_TIME)));
+                pStats.put("deaths", counter.getValue(Stats.CUSTOM.get(Stats.DEATHS)));
+                pStats.put("mob_kills", counter.getValue(Stats.CUSTOM.get(Stats.MOB_KILLS)));
+                pStats.put("player_kills", counter.getValue(Stats.CUSTOM.get(Stats.PLAYER_KILLS)));
+                pStats.put("walk_cm", counter.getValue(Stats.CUSTOM.get(Stats.WALK_ONE_CM)));
+                pStats.put("sprint_cm", counter.getValue(Stats.CUSTOM.get(Stats.SPRINT_ONE_CM)));
+                pStats.put("aviate_cm", counter.getValue(Stats.CUSTOM.get(Stats.AVIATE_ONE_CM)));
+                pStats.put("jumps", counter.getValue(Stats.CUSTOM.get(Stats.JUMP)));
+                pStats.put("damage_dealt", counter.getValue(Stats.CUSTOM.get(Stats.DAMAGE_DEALT)));
+                playerStats.put(player.getUUID().toString().replace("-", ""), pStats);
+            }
         }
 
         if (server != null) {
@@ -86,6 +106,7 @@ public final class ServerStatsPublisher implements Runnable {
 
         map.put("total_loaded_chunks", totalChunks);
         map.put("worlds", worlds);
+        map.put("players", playerStats);
         return map;
     }
 }

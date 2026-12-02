@@ -1,6 +1,21 @@
 import { S } from "../Squaremap.js";
 import L from "leaflet";
 
+function formatSessionDuration(seconds) {
+    if (seconds == null || seconds < 0) {
+        return "";
+    }
+    const hrs = Math.floor(seconds / 3600);
+    const mins = Math.floor((seconds % 3600) / 60);
+    if (hrs > 0) {
+        return `${hrs}h${String(mins).padStart(2, "0")}m`;
+    }
+    if (mins > 0) {
+        return `${mins}m`;
+    }
+    return `${seconds}s`;
+}
+
 class Player {
     /** @type {string} */
     name;
@@ -18,6 +33,8 @@ class Player {
     health;
     /** @type {number | undefined} */
     ping;
+    /** @type {number | undefined} */
+    sessionSeconds;
     /** @type {number | undefined} */
     xpLevel;
     /** @type {string | undefined} */
@@ -41,6 +58,7 @@ class Player {
         this.armor = json.armor;
         this.health = json.health;
         this.ping = json.ping;
+        this.sessionSeconds = json.session_seconds;
         this.xpLevel = json.xp_level;
         this.biome = json.biome;
         this.dimension = json.dimension;
@@ -98,6 +116,19 @@ class Player {
             .replace(/{uuid}/g, this.uuid)
             .replace(/{name}/g, this.name);
     }
+    getFallbackHeadUrl() {
+        return `https://mc-heads.net/avatar/${encodeURIComponent(this.name)}/16`;
+    }
+    formatSidebarMeta() {
+        const parts = [];
+        if (this.ping != null) {
+            parts.push(`${this.ping}ms`);
+        }
+        if (this.sessionSeconds != null) {
+            parts.push(formatSessionDuration(this.sessionSeconds));
+        }
+        return parts.join(" · ");
+    }
     /**
      * @param {PlayerData} player
      */
@@ -123,6 +154,11 @@ class Player {
             const head = document.createElement("img");
             head.src = this.getHeadUrl();
             head.classList.add("head");
+            head.onerror = () => {
+                head.onerror = null;
+                head.dataset.fallback = "1";
+                head.src = this.getFallbackHeadUrl();
+            };
             container.appendChild(head);
         }
 
@@ -170,11 +206,6 @@ class Player {
      * @param {PlayerData} player
      */
     updateNameplate(player) {
-        /**
-         * @param {PlayerData} player
-         * @param {boolean} a
-         * @param {boolean} b
-         */
         const resetOnMismatch = (player, a, b) => {
             if (a !== b) {
                 this.setNameplateContent(player);
@@ -215,11 +246,10 @@ class Player {
         /** @type {HTMLSpanElement} */
         const displayName = this.tooltip.getContent().querySelectorAll(".display-name")[0];
 
-        // Only update if it's different
         if (displayName.innerHTML !== this.displayName) {
             displayName.innerHTML = this.displayName;
         }
-        if (head) {
+        if (head && head.dataset.fallback !== "1") {
             const headSrc = this.getHeadUrl();
             const currentHeadSrc = head.src.split("/").pop();
             if (currentHeadSrc !== headSrc.split("/").pop()) {
@@ -253,6 +283,7 @@ class Player {
         this.armor = player.armor;
         this.health = player.health;
         this.ping = player.ping;
+        this.sessionSeconds = player.session_seconds;
         this.xpLevel = player.xp_level;
         this.biome = player.biome;
         this.dimension = player.dimension;
@@ -261,6 +292,10 @@ class Player {
         if (link != null) {
             const img = link.getElementsByTagName("img")[0];
             const span = link.getElementsByTagName("span")[0];
+            const meta = link.querySelector(".mc-player-meta");
+            if (meta != null) {
+                meta.textContent = this.formatSidebarMeta();
+            }
             if (S.worldList.curWorld.name == player.world) {
                 img.classList.remove("other-world");
                 span.classList.remove("other-world");
