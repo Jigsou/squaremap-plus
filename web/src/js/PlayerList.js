@@ -91,7 +91,12 @@ class PlayerList {
     addToList(player) {
         const head = document.createElement("img");
         head.classList.add("head");
+        head.alt = player.name;
         head.src = player.getHeadUrl();
+        head.onerror = () => {
+            head.onerror = null;
+            head.src = `https://mc-heads.net/avatar/${encodeURIComponent(player.name)}/16`;
+        };
 
         const span = document.createElement("span");
         span.innerHTML = player.displayName;
@@ -135,11 +140,9 @@ class PlayerList {
 
         let needsSort = false;
 
-        // update players from json
         for (let i = 0; i < players.length; i++) {
             let player = this.players.get(players[i].uuid);
             if (player == null) {
-                // new player
                 player = new Player(players[i]);
                 this.players.set(player.uuid, player);
                 this.addToList(player);
@@ -154,7 +157,6 @@ class PlayerList {
             playersToRemove.remove(players[i].uuid);
         }
 
-        // remove players not in json
         for (let i = 0; i < playersToRemove.length; i++) {
             const player = this.players.get(playersToRemove[i]);
             this.removeFromList(player);
@@ -171,18 +173,15 @@ class PlayerList {
                 .forEach((link) => fieldset.appendChild(link));
         }
 
-        // first tick only
         if (this.firstTick) {
             this.firstTick = false;
 
-            // follow uuid from url
             const follow = S.getUrlParam("uuid", null);
             if (follow != null && this.players.get(follow) != null) {
                 this.followPlayerMarker(follow);
             }
         }
 
-        // follow highlighted player
         if (this.following != null) {
             const player = this.players.get(this.following);
             if (player != null && S.worldList.curWorld != null && S.worldList.worlds.has(player.world)) {
@@ -201,7 +200,6 @@ class PlayerList {
             player.removeMarker();
         }
         this.markers.clear();
-        // S.layerControl.playersLayer.clearLayers();
     }
     /**
      * @param {string} uuid

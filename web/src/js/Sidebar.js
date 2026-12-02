@@ -62,13 +62,11 @@ class Sidebar {
         document.body.appendChild(this.toggleButton);
         document.body.appendChild(this.sidebar);
 
-        // Header
         const header = document.createElement("div");
         header.className = "mc-sidebar-header";
         header.textContent = "SQUAREMAP";
         this.sidebar.appendChild(header);
 
-        // Tabs
         const tabsBar = document.createElement("div");
         tabsBar.className = "mc-tabs";
 
@@ -104,14 +102,12 @@ class Sidebar {
 
         this.sidebar.appendChild(tabsBar);
 
-        // Map tab: Worlds + Players
         this.worlds = new Fieldset("worlds", json.world_list_label);
         mapPanel.appendChild(this.worlds.element);
 
         this.players = new Fieldset("players", json.player_list_label.replace(/{cur}/g, 0).replace(/{max}/g, 0));
         mapPanel.appendChild(this.players.element);
 
-        // Stats tab
         this.stats = new Fieldset("server-stats", "Server Stats");
         const statsDiv = document.createElement("div");
         statsDiv.id = "server-stats-content";
@@ -119,11 +115,12 @@ class Sidebar {
         this.stats.element.appendChild(statsDiv);
         statsPanel.appendChild(this.stats.element);
 
-        // Settings tab
-        this.settings = new Fieldset("settings", "Display");
+        this.settings = new Fieldset("settings", "Display & Refresh");
         const settingsDiv = document.createElement("div");
         settingsDiv.id = "settings-content";
-        const label = document.createElement("label");
+
+        // Compact mode
+        const compactLabel = document.createElement("label");
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
         const savedCompact = localStorage.getItem(COMPACT_STORAGE_KEY) === "true";
@@ -134,9 +131,39 @@ class Sidebar {
             document.body.classList.toggle("compact-nameplates", enabled);
             localStorage.setItem(COMPACT_STORAGE_KEY, String(enabled));
         });
-        label.appendChild(checkbox);
-        label.appendChild(document.createTextNode("Compact mode (name only)"));
-        settingsDiv.appendChild(label);
+        compactLabel.appendChild(checkbox);
+        compactLabel.appendChild(document.createTextNode("Compact mode (name only)"));
+        settingsDiv.appendChild(compactLabel);
+
+        // Update interval selector
+        const intervalRow = document.createElement("div");
+        intervalRow.className = "mc-setting-row";
+        const intervalLabel = document.createElement("span");
+        intervalLabel.textContent = "Player update rate";
+        const select = document.createElement("select");
+        select.className = "mc-select";
+        const options = [
+            { value: 250, label: "250ms (Ultra)" },
+            { value: 500, label: "500ms (Fast)" },
+            { value: 1000, label: "1000ms (Normal)" },
+            { value: 2000, label: "2000ms (Slow)" },
+        ];
+        options.forEach((opt) => {
+            const o = document.createElement("option");
+            o.value = String(opt.value);
+            o.textContent = opt.label;
+            if (S.updateInterval === opt.value) {
+                o.selected = true;
+            }
+            select.appendChild(o);
+        });
+        select.addEventListener("change", (e) => {
+            S.setUpdateInterval(Number(e.target.value));
+        });
+        intervalRow.appendChild(intervalLabel);
+        intervalRow.appendChild(select);
+        settingsDiv.appendChild(intervalRow);
+
         this.settings.element.appendChild(settingsDiv);
         settingsPanel.appendChild(this.settings.element);
 

@@ -1,6 +1,62 @@
 import { World } from "./util/World.js";
 import { S } from "./Squaremap.js";
 
+function formatWorldName(rawName) {
+    if (!rawName) {
+        return "World";
+    }
+    const clean = rawName.includes(":") ? rawName.split(":").pop() : rawName;
+    const known = {
+        overworld: "Overworld",
+        the_nether: "Nether",
+        nether: "Nether",
+        the_end: "The End",
+        end: "The End",
+    };
+    if (known[clean.toLowerCase()]) {
+        return known[clean.toLowerCase()];
+    }
+    return clean
+        .replace(/[_-]+/g, " ")
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function createWorldIconSvg(type) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("width", "16");
+    svg.setAttribute("height", "16");
+    svg.classList.add("mc-world-icon");
+
+    if (type === "nether") {
+        svg.innerHTML =
+            '<rect width="16" height="16" fill="#3b1212"/>' +
+            '<rect x="1" y="1" width="14" height="14" fill="#6e2323"/>' +
+            '<rect x="3" y="3" width="4" height="4" fill="#8c3030"/>' +
+            '<rect x="9" y="5" width="4" height="3" fill="#4f1818"/>' +
+            '<rect x="4" y="10" width="5" height="3" fill="#4f1818"/>' +
+            '<rect x="10" y="10" width="3" height="3" fill="#d96b1c"/>';
+    } else if (type === "the_end") {
+        svg.innerHTML =
+            '<rect width="16" height="16" fill="#2c2a1e"/>' +
+            '<rect x="1" y="1" width="14" height="14" fill="#d8d49c"/>' +
+            '<rect x="3" y="3" width="3" height="3" fill="#bdb87d"/>' +
+            '<rect x="9" y="4" width="4" height="3" fill="#bdb87d"/>' +
+            '<rect x="4" y="9" width="4" height="4" fill="#bdb87d"/>' +
+            '<rect x="10" y="10" width="3" height="3" fill="#9c6ad6"/>';
+    } else {
+        svg.innerHTML =
+            '<rect width="16" height="16" fill="#1b140d"/>' +
+            '<rect x="1" y="1" width="14" height="5" fill="#5b9e38"/>' +
+            '<rect x="2" y="5" width="3" height="2" fill="#5b9e38"/>' +
+            '<rect x="9" y="5" width="4" height="2" fill="#4a852c"/>' +
+            '<rect x="1" y="6" width="14" height="9" fill="#7c5536"/>' +
+            '<rect x="3" y="8" width="3" height="3" fill="#634229"/>' +
+            '<rect x="10" y="10" width="3" height="3" fill="#634229"/>';
+    }
+    return svg;
+}
+
 class WorldList {
     /** @type {Map<string, World>} */
     worlds;
@@ -11,7 +67,6 @@ class WorldList {
      * @param json {Settings_World[]}
      */
     constructor(json) {
-        // get worlds from json
         /** @type {Map<string, World>} */
         const unorderedMap = new Map();
         for (let i = 0; i < json.length; i++) {
@@ -19,10 +74,8 @@ class WorldList {
             unorderedMap.set(world.name, world);
         }
 
-        // sort worlds by order
         this.worlds = new Map([...unorderedMap].sort((a, b) => a[1].order - b[1].order));
 
-        // set up world list link elements
         for (const [name, world] of this.worlds) {
             const link = S.createElement("a", name, this);
             link.onclick = function () {
@@ -37,31 +90,10 @@ class WorldList {
                 });
             };
 
-            const img = document.createElement("img");
-            img.src = this.getIcon(world);
-
-            link.appendChild(img);
-            link.appendChild(S.createTextElement("span", world.display_name));
+            link.appendChild(createWorldIconSvg(world.type));
+            link.appendChild(S.createTextElement("span", formatWorldName(world.display_name || world.name)));
 
             S.sidebar.worlds.element.appendChild(link);
-        }
-    }
-    /**
-     * @param {World} world
-     * @returns {string}
-     */
-    getIcon(world) {
-        if (world.icon != null && world.icon !== "") {
-            return `images/icon/${world.icon}.png`;
-        }
-        switch (world.type) {
-            case "nether":
-                return "images/icon/red-cube-smol.png";
-            case "the_end":
-                return "images/icon/purple-cube-smol.png";
-            case "normal":
-            default:
-                return "images/icon/green-cube-smol.png";
         }
     }
     /**
@@ -93,12 +125,10 @@ class WorldList {
      * @param {(world: World) => void} callback
      */
     loadWorld(name, callback) {
-        // unload current world
         if (this.curWorld != null) {
             this.curWorld.unload();
         }
 
-        // load new world
         const world = this.worlds.get(name);
         this.curWorld = world;
         world.load(callback);

@@ -113,7 +113,7 @@ public final class SquaremapFabric implements SquaremapPlatform {
 
         @Override
         public void onEndTick(final MinecraftServer server) {
-            if (this.tick % 10 == 0) {
+            if (this.tick % 5 == 0) {
                 if (SquaremapFabric.this.updatePlayers != null) {
                     SquaremapFabric.this.updatePlayers.run();
                 }

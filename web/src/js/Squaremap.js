@@ -12,6 +12,8 @@ import "leaflet/dist/leaflet.css";
 import "../css/styles.css";
 /** @import { Settings } from "./types.ts" */
 
+const UPDATE_INTERVAL_KEY = "squaremap_update_interval";
+
 class SquaremapMap {
     /** @type {L.Map} */
     map;
@@ -37,6 +39,8 @@ class SquaremapMap {
     showControls;
     /** @type {boolean} */
     looping;
+    /** @type {number} */
+    updateInterval;
 
     constructor() {
         this.map = L.map("map", {
@@ -61,10 +65,19 @@ class SquaremapMap {
 
         this.tick_count = 1;
         this.looping = false;
+        const savedInterval = Number(localStorage.getItem(UPDATE_INTERVAL_KEY));
+        this.updateInterval = [250, 500, 1000, 2000].includes(savedInterval) ? savedInterval : 500;
 
         this.layerControl = new LayerControl();
 
         this.init();
+    }
+    setUpdateInterval(ms) {
+        const val = Number(ms);
+        if ([250, 500, 1000, 2000].includes(val)) {
+            this.updateInterval = val;
+            localStorage.setItem(UPDATE_INTERVAL_KEY, String(val));
+        }
     }
     startLoop() {
         if (this.looping) {
@@ -78,13 +91,12 @@ class SquaremapMap {
             this.tick();
             this.tick_count++;
         }
-        setTimeout(() => this.loop(), 500);
+        setTimeout(() => this.loop(), this.updateInterval);
     }
     tick() {
-        // tick player tracker (2x faster: every 500ms)
         this.playerList.tick();
-        // tick world at standard 1s cadence
-        if (this.tick_count % 2 === 0) {
+        const worldModulo = Math.max(1, Math.round(1000 / this.updateInterval));
+        if (this.tick_count % worldModulo === 0) {
             this.worldList.curWorld.tick();
         }
     }
@@ -130,11 +142,9 @@ class SquaremapMap {
     }
     toLatLng(x, z) {
         return L.latLng(this.pixelsToMeters(-z), this.pixelsToMeters(x));
-        //return this.map.unproject([x, z], this.worldList.curWorld.zoom.max);
     }
     toPoint(latlng) {
         return L.point(this.metersToPixels(latlng.lng), this.metersToPixels(-latlng.lat));
-        //return this.map.project(latlng, this.worldList.curWorld.zoom.max);
     }
     pixelsToMeters(num) {
         return num * this.scale;
@@ -144,7 +154,6 @@ class SquaremapMap {
     }
     setScale(zoom) {
         this.scale = 1 / Math.pow(2, zoom);
-        // store this on map for ellipse
         this.map.options.scale = this.scale;
     }
     createElement(tag, id, parent) {
@@ -202,7 +211,6 @@ class SquaremapMap {
 
 export const S = new SquaremapMap();
 
-// https://stackoverflow.com/a/3955096
 Array.prototype.remove = function () {
     var what,
         a = arguments,
