@@ -16,6 +16,14 @@ class Player {
     armor;
     /** @type {number | undefined} */
     health;
+    /** @type {number | undefined} */
+    ping;
+    /** @type {number | undefined} */
+    xpLevel;
+    /** @type {string | undefined} */
+    biome;
+    /** @type {string | undefined} */
+    dimension;
     /** @type {L.Tooltip} */
     tooltip;
     /** @type {L.Marker | null} */
@@ -32,6 +40,10 @@ class Player {
         this.updatePosition(json);
         this.armor = json.armor;
         this.health = json.health;
+        this.ping = json.ping;
+        this.xpLevel = json.xp_level;
+        this.biome = json.biome;
+        this.dimension = json.dimension;
         this.tooltip = L.tooltip({
             permanent: true,
             direction: "right",
@@ -86,6 +98,23 @@ class Player {
             .replace(/{uuid}/g, this.uuid)
             .replace(/{name}/g, this.name);
     }
+    /**
+     * @param {PlayerData} player
+     */
+    formatStats(player) {
+        const parts = [];
+        if (player.ping != null) {
+            parts.push(`${player.ping}ms`);
+        }
+        if (player.xp_level != null) {
+            parts.push(`Lv.${player.xp_level}`);
+        }
+        if (player.biome) {
+            const cleanBiome = player.biome.replace(/^minecraft:/, "").replace(/_/g, " ");
+            parts.push(cleanBiome);
+        }
+        return parts.join(" · ");
+    }
     makeNameplateContent(player) {
         const container = document.createElement("div");
         container.classList.add("nameplate-container");
@@ -117,6 +146,18 @@ class Player {
             armor.src = `images/armor/${Math.min(Math.max(player.armor, 0), 20)}.png`;
             armor.classList.add("armor");
             col2.appendChild(armor);
+        }
+
+        const statsText = this.formatStats(player);
+        if (statsText) {
+            const stats = document.createElement("span");
+            stats.classList.add("player-stats");
+            stats.style.fontSize = "11px";
+            stats.style.opacity = "0.85";
+            stats.style.display = "block";
+            stats.style.whiteSpace = "nowrap";
+            stats.textContent = statsText;
+            col2.appendChild(stats);
         }
 
         container.appendChild(col2);
@@ -166,6 +207,11 @@ class Player {
         ) {
             return;
         }
+        const statsText = this.formatStats(player);
+        const stats = this.tooltip.getContent().querySelectorAll(".player-stats")[0];
+        if (resetOnMismatch(player, stats !== undefined, statsText.length > 0)) {
+            return;
+        }
         /** @type {HTMLSpanElement} */
         const displayName = this.tooltip.getContent().querySelectorAll(".display-name")[0];
 
@@ -194,6 +240,9 @@ class Player {
                 armor.src = armorSrc;
             }
         }
+        if (stats && stats.textContent !== statsText) {
+            stats.textContent = statsText;
+        }
     }
     /**
      * @param {PlayerData} player
@@ -203,6 +252,10 @@ class Player {
         this.world = player.world;
         this.armor = player.armor;
         this.health = player.health;
+        this.ping = player.ping;
+        this.xpLevel = player.xp_level;
+        this.biome = player.biome;
+        this.dimension = player.dimension;
         this.displayName = player.display_name !== undefined ? player.display_name : player.name;
         const link = document.getElementById(player.uuid);
         if (link != null) {

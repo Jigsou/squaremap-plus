@@ -96,6 +96,10 @@ export interface PlayerData {
     display_name?: string;
     uuid: string;
     world: string;
+    dimension?: string;
+    ping?: number;
+    xp_level?: number;
+    biome?: string;
     x?: number;
     y?: number;
     z?: number;

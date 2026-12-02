@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import net.kyori.adventure.text.flattener.ComponentFlattener;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
@@ -96,12 +97,17 @@ public final class PlayerDataPublisher implements Runnable {
                 }
                 final Map<String, Object> playerEntry = new HashMap<>();
                 final Vec3 playerLoc = player.position();
+                final String worldName = WorldIdentifiers.webName(world);
                 playerEntry.put("name", player.getGameProfile().name());
                 if (worldConfig.PLAYER_TRACKER_USE_DISPLAY_NAME) {
                     playerEntry.put("display_name", htmlComponentSerializer.serialize(this.playerManager.displayName(player)));
                 }
                 playerEntry.put("uuid", player.getUUID().toString().replace("-", ""));
-                playerEntry.put("world", WorldIdentifiers.webName(world));
+                playerEntry.put("world", worldName);
+                playerEntry.put("dimension", worldName);
+                playerEntry.put("ping", player.connection.latency());
+                playerEntry.put("xp_level", player.experienceLevel);
+                playerEntry.put("biome", biomeName(world, player));
                 if (worldConfig.PLAYER_TRACKER_ENABLED) {
                     playerEntry.put("x", Mth.floor(playerLoc.x()));
                     playerEntry.put("y", Mth.floor(playerLoc.y()));
@@ -124,6 +130,17 @@ public final class PlayerDataPublisher implements Runnable {
         map.put("max", this.serverAccess.maxPlayers());
 
         return map;
+    }
+
+    private static String biomeName(final ServerLevel world, final ServerPlayer player) {
+        return world.getBiome(player.blockPosition()).unwrapKey().map(key -> {
+            final String raw = key.toString();
+            final int slash = raw.lastIndexOf('/');
+            if (slash >= 0 && raw.endsWith("]")) {
+                return raw.substring(slash + 1, raw.length() - 1).trim();
+            }
+            return raw;
+        }).orElse("unknown");
     }
 
     private static int armorPoints(final ServerPlayer player) {
