@@ -166,7 +166,7 @@ div.leaflet-control-layers.coordinates {
     position: fixed;
     top: 10px;
     right: 10px;
-    width: 292px;
+    width: 268px;
     height: auto;
     max-height: calc(100dvh - 20px);
     z-index: 10000;
@@ -180,6 +180,7 @@ div.leaflet-control-layers.coordinates {
         inset -2px -2px 0 #121212;
     box-sizing: border-box;
     padding: 10px;
+    overflow-x: hidden;
 }
 #sidebar.show {
     display: flex;
@@ -190,7 +191,7 @@ div.leaflet-control-layers.coordinates {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 2px 0 8px;
+    padding: 0 0 8px;
     margin-right: 36px;
     border-bottom: 2px solid #0a0a0a;
     font-weight: 700;
@@ -198,9 +199,32 @@ div.leaflet-control-layers.coordinates {
     letter-spacing: 0.5px;
     text-shadow: 1px 1px 0 #000000;
 }
+.mc-icon-btn {
+    width: 24px;
+    height: 24px;
+    background: #2b2b2b;
+    color: #cccccc;
+    border: 2px solid #0a0a0a;
+    box-shadow:
+        inset 1px 1px 0 #424242,
+        inset -1px -1px 0 #161616;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+.mc-icon-btn:hover,
+.mc-icon-btn.active {
+    background: #383838;
+    color: #ffffff;
+    border-color: #55aa55;
+}
 .mc-tabs {
     display: flex;
-    gap: 3px;
+    gap: 4px;
     margin: 8px 0;
 }
 .mc-tab {
@@ -211,8 +235,8 @@ div.leaflet-control-layers.coordinates {
     box-shadow:
         inset 2px 2px 0 #424242,
         inset -2px -2px 0 #161616;
-    padding: 5px 2px;
-    font-size: 11px;
+    padding: 5px 4px;
+    font-size: 12px;
     font-weight: 600;
     cursor: pointer;
     text-align: center;
@@ -231,6 +255,7 @@ div.leaflet-control-layers.coordinates {
 .mc-tab-panel {
     display: none;
     overflow-y: auto;
+    overflow-x: hidden;
     min-height: 0;
 }
 .mc-tab-panel.active {
@@ -247,6 +272,7 @@ div.leaflet-control-layers.coordinates {
     background: #161616;
     box-shadow: inset 1px 1px 0 #0c0c0c;
     text-align: left;
+    min-width: 0;
 }
 #sidebar legend {
     padding: 0 6px;
@@ -308,14 +334,15 @@ div.leaflet-control-layers.coordinates {
 .mc-measure-stats {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 4px;
     font-family: Consolas, "Courier New", monospace;
-    font-size: 12px;
+    font-size: 11px;
     padding: 2px;
 }
 .mc-stat-row {
     display: flex;
     justify-content: space-between;
+    gap: 8px;
     padding: 3px 5px;
     background: #1f1f1f;
     border: 1px solid #0d0d0d;
@@ -403,4 +430,6 @@ div.leaflet-control-layers.coordinates {
     font-size: 12px;
     font-family: Consolas, "Courier New", monospace;
     cursor: pointer;
+    width: 100%;
+    box-sizing: border-box;
 }
