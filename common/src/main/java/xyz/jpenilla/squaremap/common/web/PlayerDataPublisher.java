@@ -39,6 +39,7 @@ public final class PlayerDataPublisher implements Runnable {
     private final SquaremapDirectories directories;
     private final WebJsonStore jsonStore;
     private final GlobalBackgroundExecutor executor;
+    private final ServerStatsPublisher serverStatsPublisher;
     private @Nullable Map<String, Object> lastData = null;
 
     @Inject
@@ -49,7 +50,8 @@ public final class PlayerDataPublisher implements Runnable {
         final ConfigManager configManager,
         final SquaremapDirectories directories,
         final WebJsonStore jsonStore,
-        final GlobalBackgroundExecutor executor
+        final GlobalBackgroundExecutor executor,
+        final ServerStatsPublisher serverStatsPublisher
     ) {
         this.flattener = flattener;
         this.playerManager = playerManager;
@@ -58,10 +60,12 @@ public final class PlayerDataPublisher implements Runnable {
         this.directories = directories;
         this.jsonStore = jsonStore;
         this.executor = executor;
+        this.serverStatsPublisher = serverStatsPublisher;
     }
 
     @Override
     public void run() {
+        this.serverStatsPublisher.run();
         final @Nullable Map<String, Object> prev = this.lastData;
         final Map<String, Object> data = this.collectData();
         this.lastData = data;

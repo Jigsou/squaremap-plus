@@ -1,0 +1,91 @@
+package xyz.jpenilla.squaremap.common.web;
+
+import com.google.inject.Inject;
+import com.google.inject.Singleton;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import org.checkerframework.checker.nullness.qual.NonNull;
+import org.checkerframework.checker.nullness.qual.Nullable;
+import org.checkerframework.framework.qual.DefaultQualifier;
+import xyz.jpenilla.squaremap.common.SquaremapDirectories;
+import xyz.jpenilla.squaremap.common.server.ServerAccess;
+import xyz.jpenilla.squaremap.common.util.Json;
+import xyz.jpenilla.squaremap.common.util.concurrent.GlobalBackgroundExecutor;
+import xyz.jpenilla.squaremap.common.world.WorldIdentifiers;
+
+@Singleton
+@DefaultQualifier(NonNull.class)
+public final class ServerStatsPublisher implements Runnable {
+    private final ServerAccess serverAccess;
+    private final SquaremapDirectories directories;
+    private final WebJsonStore jsonStore;
+    private final GlobalBackgroundExecutor executor;
+    private @Nullable Map<String, Object> lastData = null;
+
+    @Inject
+    private ServerStatsPublisher(
+        final ServerAccess serverAccess,
+        final SquaremapDirectories directories,
+        final WebJsonStore jsonStore,
+        final GlobalBackgroundExecutor executor
+    ) {
+        this.serverAccess = serverAccess;
+        this.directories = directories;
+        this.jsonStore = jsonStore;
+        this.executor = executor;
+    }
+
+    @Override
+    public void run() {
+        final @Nullable Map<String, Object> prev = this.lastData;
+        final Map<String, Object> data = this.collectData();
+        this.lastData = data;
+
+        this.executor.execute(() -> {
+            if (prev == null || !prev.equals(data)) {
+                final String json = Json.gson().toJson(data);
+                this.jsonStore.put(this.directories.tilesDirectory().resolve("stats.json"), json);
+            }
+        });
+    }
+
+    private Map<String, Object> collectData() {
+        final Map<String, Object> map = new HashMap<>();
+        final Map<String, Object> worlds = new HashMap<>();
+        final Collection<ServerLevel> levels = this.serverAccess.levels();
+
+        int totalChunks = 0;
+        @Nullable MinecraftServer server = null;
+
+        for (final ServerLevel world : levels) {
+            if (server == null) {
+                server = world.getServer();
+            }
+            final int loadedChunks = world.getChunkSource().getLoadedChunksCount();
+            totalChunks += loadedChunks;
+
+            final Map<String, Object> worldStats = new HashMap<>();
+            worldStats.put("time", world.getDayTime() % 24000L);
+            worldStats.put("weather", world.isThundering() ? "thunder" : (world.isRaining() ? "rain" : "clear"));
+            worldStats.put("loaded_chunks", loadedChunks);
+            worlds.put(WorldIdentifiers.webName(world), worldStats);
+        }
+
+        if (server != null) {
+            final double avgTickMs = server.getAverageTickTimeNanos() / 1_000_000.0;
+            final double tps = Math.min(20.0, 1000.0 / Math.max(avgTickMs, 50.0));
+            map.put("mspt", Math.round(avgTickMs * 10.0) / 10.0);
+            map.put("tps", Math.round(tps * 10.0) / 10.0);
+        } else {
+            map.put("mspt", 0.0);
+            map.put("tps", 20.0);
+        }
+
+        map.put("total_loaded_chunks", totalChunks);
+        map.put("worlds", worlds);
+        return map;
+    }
+}
