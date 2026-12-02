@@ -1,8 +1,10 @@
 body {
     margin: 0;
     padding: 0;
-    background: #000000;
+    background: #0d0d0d;
     overflow: hidden;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+    color: #e6e6e6;
 }
 ul,
 li {
@@ -15,30 +17,64 @@ li {
 #map {
     width: 100%;
     height: 100dvh;
-    background: black;
+    background: #0d0d0d;
 }
 img.leaflet-tile {
     image-rendering: pixelated;
     image-rendering: -moz-crisp-edges;
 }
+
+/* Minecraft-style dark beveled controls */
+.leaflet-bar,
+.leaflet-control-layers {
+    background: #1e1e1e !important;
+    color: #e6e6e6 !important;
+    border: 2px solid #0a0a0a !important;
+    border-radius: 0 !important;
+    box-shadow:
+        inset 2px 2px 0 #3a3a3a,
+        inset -2px -2px 0 #121212 !important;
+}
+.leaflet-bar a,
+.leaflet-bar a:hover {
+    background: #2b2b2b !important;
+    color: #ffffff !important;
+    border-bottom: 2px solid #0a0a0a !important;
+    border-radius: 0 !important;
+    text-shadow: 1px 1px 0 #000000;
+}
+.leaflet-bar a:hover {
+    background: #3d3d3d !important;
+}
+.leaflet-control-layers-expanded {
+    padding: 8px 10px !important;
+    font-size: 12px;
+}
+
+/* Nameplates */
 .nameplate-container {
     display: flex;
-    gap: 0.375rem;
+    gap: 6px;
     align-items: center;
     margin: 0;
 }
 .nameplate-col2 {
     display: flex;
-    gap: 0.125rem;
+    gap: 2px;
     flex-direction: column;
 }
 div.leaflet-nameplate-pane > div {
-    background: rgba(0, 0, 0, 0.5);
+    background: rgba(24, 24, 24, 0.92);
     color: #ffffff;
-    font-weight: 700;
+    font-weight: 600;
+    font-size: 12px;
     margin: 0;
-    border-color: rgba(0, 0, 0, 0.75);
-    line-height: 1;
+    padding: 3px 6px;
+    border: 2px solid #0a0a0a;
+    border-radius: 0;
+    box-shadow: inset 1px 1px 0 #3a3a3a;
+    line-height: 1.15;
+    text-shadow: 1px 1px 0 #000000;
 }
 div.leaflet-nameplate-pane div:before {
     border-color: transparent;
@@ -60,134 +96,228 @@ div.leaflet-nameplate-pane div,
 div.leaflet-marker-pane img {
     transition: all 0.25s;
 }
+
+/* Compact mode */
+body.compact-nameplates .nameplate-container .head,
+body.compact-nameplates .nameplate-container .health,
+body.compact-nameplates .nameplate-container .armor,
+body.compact-nameplates .nameplate-container .player-stats {
+    display: none !important;
+}
+
+/* Bottom-left coordinates & link */
 .leaflet-bottom.leaflet-left .link,
 .leaflet-bottom.leaflet-left .coordinates {
     display: inline-block;
     float: none;
 }
 div.leaflet-control-layers.link img {
-    width: 34px;
-    height: 34px;
+    width: 32px;
+    height: 32px;
     vertical-align: bottom;
     bottom: 0;
     background-image: url("../images/link.png");
-    background-size: 20px 20px;
+    background-size: 18px 18px;
     background-repeat: no-repeat;
     background-position: 50% 50%;
+    filter: invert(0.9);
 }
 div.leaflet-control-layers.coordinates {
     vertical-align: bottom;
-    padding: 2px 5px;
+    padding: 4px 8px;
     line-height: 14px;
-    height: 30px;
+    height: 28px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    text-shadow: 1px 1px 0 #000000;
 }
+
+/* Sidebar toggle button */
+#sidebar-toggle {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    z-index: 10001;
+    width: 34px;
+    height: 34px;
+    background: #2b2b2b;
+    color: #ffffff;
+    border: 2px solid #0a0a0a;
+    box-shadow:
+        inset 2px 2px 0 #454545,
+        inset -2px -2px 0 #141414;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-shadow: 1px 1px 0 #000000;
+}
+#sidebar-toggle:hover {
+    background: #3d3d3d;
+}
+
+/* Collapsible Minecraft Sidebar */
 #sidebar {
     display: flex;
-    flex-flow: column;
-    position: absolute;
+    flex-direction: column;
+    position: fixed;
     top: 0;
     right: 0;
-    width: 0;
+    width: 250px;
     height: 100dvh;
-    padding-left: 10px;
     z-index: 10000;
-    font:
-        12px/1.5 "Helvetica Neue",
-        Arial,
-        Helvetica,
-        sans-serif;
-    border-left: 1px solid #000000;
-    background-color: rgba(0, 0, 0, 0.6);
-    color: #ffffff;
-    text-align: right;
-    transition: all 0.25s;
+    font-size: 13px;
+    line-height: 1.4;
+    background: #1e1e1e;
+    color: #e6e6e6;
+    border-left: 2px solid #0a0a0a;
+    box-shadow: inset 2px 0 0 #3a3a3a;
+    transform: translateX(100%);
+    transition: transform 0.2s ease;
+    box-sizing: border-box;
+    padding: 10px;
 }
 #sidebar.show {
-    width: 200px;
-    padding-left: 0;
+    transform: translateX(0);
 }
-#sidebar fieldset {
-    clear: right;
-    margin: 30px 0;
-    border: none;
-    border-top: 1px solid rgba(196, 196, 196, 0.4);
-    text-align: left;
-    transition: all 0.25s;
-    white-space: nowrap;
+
+/* Sidebar Header & Tabs */
+.mc-sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 0 10px;
+    margin-right: 38px;
+    border-bottom: 2px solid #0a0a0a;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.5px;
+    text-shadow: 1px 1px 0 #000000;
 }
-#sidebar fieldset#worlds {
-    margin: -15px 0 0;
+.mc-tabs {
+    display: flex;
+    gap: 4px;
+    margin: 10px 0;
 }
-#sidebar fieldset#players {
-    margin: 10px 0 0;
+.mc-tab {
+    flex: 1;
+    background: #2b2b2b;
+    color: #b8b8b8;
+    border: 2px solid #0a0a0a;
+    box-shadow:
+        inset 2px 2px 0 #424242,
+        inset -2px -2px 0 #161616;
+    padding: 5px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    text-shadow: 1px 1px 0 #000000;
+}
+.mc-tab:hover {
+    background: #383838;
+    color: #ffffff;
+}
+.mc-tab.active {
+    background: #141414;
+    color: #ffffff;
+    box-shadow: inset 2px 2px 0 #0a0a0a;
+    border-bottom-color: #55aa55;
+}
+.mc-tab-panel {
+    display: none;
+    flex: 1;
     overflow-y: auto;
+    min-height: 0;
 }
-#sidebar fieldset#players::-webkit-scrollbar {
-    width: 6px;
+.mc-tab-panel.active {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
-#sidebar fieldset#players::-webkit-scrollbar-track {
-    -webkit-box-shadow: inset 0 0 0;
-}
-#sidebar fieldset#players::-webkit-scrollbar-thumb {
-    background-color: rgba(0, 0, 0, 0);
-    border-right: 2px solid rgba(112, 128, 144, 0.75);
-    border-radius: 1px;
-}
-#sidebar fieldset#players::-webkit-scrollbar-thumb:hover {
-    border-radius: 3px;
-    border: 0;
-    background-color: rgba(112, 128, 144, 0.75);
+
+/* Fieldsets inside sidebar */
+#sidebar fieldset {
+    margin: 0;
+    padding: 6px;
+    border: 2px solid #0a0a0a;
+    background: #161616;
+    box-shadow: inset 1px 1px 0 #0c0c0c;
+    text-align: left;
 }
 #sidebar legend {
-    display: block;
-    margin: 10px 5px;
+    padding: 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #a8a8a8;
+    text-shadow: 1px 1px 0 #000000;
 }
 #sidebar fieldset a,
 #sidebar fieldset a:visited {
-    display: block;
-    color: #ffffff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #e6e6e6;
     text-decoration: none;
-    padding: 5px 10px;
-    transition: all 0.25s;
+    padding: 6px 8px;
+    border: 1px solid transparent;
+    text-shadow: 1px 1px 0 #000000;
 }
-#sidebar fieldset a.following {
-    background-color: rgba(128, 128, 255, 0.25);
-}
-#sidebar fieldset a:hover,
-#sidebar fieldset a.following:hover {
-    background-color: rgba(255, 255, 255, 0.15);
+#sidebar fieldset a:hover {
+    background: #2b2b2b;
+    border-color: #454545;
     cursor: pointer;
 }
+#sidebar fieldset a.following {
+    background: #263826;
+    border-color: #55aa55;
+}
 #sidebar fieldset a .other-world {
-    filter: brightness(50%) !important;
+    opacity: 0.5;
     font-style: italic;
 }
 #sidebar fieldset a img {
     vertical-align: middle;
-    padding-right: 10px;
-    filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.5));
-    -webkit-filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.5));
+    image-rendering: pixelated;
+    width: 16px;
+    height: 16px;
 }
-#sidebar fieldset#players a {
-    padding: 10px;
+
+/* Stats & Settings rows */
+#server-stats-content {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    padding: 4px;
 }
-#sidebar #pin {
-    position: relative;
-    right: -160px;
-    width: 23px;
-    height: 23px;
-    margin: 5px 5px 10px;
-    padding: 2px;
-    border: 1px solid rgba(255, 255, 255, 0);
-    filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.5));
-    -webkit-filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.5));
+.mc-stat-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 3px 4px;
+    background: #1f1f1f;
+    border: 1px solid #0d0d0d;
+}
+.mc-stat-label {
+    color: #9e9e9e;
+}
+#settings-content label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
     cursor: pointer;
+    padding: 6px 4px;
+    user-select: none;
 }
-#sidebar #pin.pinned:hover {
-    background: rgba(0, 128, 0, 0.5);
-    border: 1px solid rgba(0, 128, 0, 0.75);
-}
-#sidebar #pin.unpinned:hover {
-    background: rgba(128, 0, 0, 0.5);
-    border: 1px solid rgba(128, 0, 0, 0.75);
+#settings-content input[type="checkbox"] {
+    accent-color: #55aa55;
+    width: 14px;
+    height: 14px;
+    cursor: pointer;
 }
