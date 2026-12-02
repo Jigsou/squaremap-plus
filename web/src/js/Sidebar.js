@@ -113,7 +113,7 @@ class Sidebar {
         });
         label.addEventListener("click", (e) => e.stopPropagation());
         label.appendChild(checkbox);
-        label.appendChild(document.createTextNode("Mode compact (nom + pastille)"));
+        label.appendChild(document.createTextNode("Compact mode (name only)"));
         settingsDiv.appendChild(label);
         this.settings.element.appendChild(settingsDiv);
         this.sidebar.appendChild(this.settings.element);
@@ -149,13 +149,13 @@ class Sidebar {
             const tpsColor = json.tps >= 19 ? "#4ade80" : json.tps >= 15 ? "#facc15" : "#f87171";
             const curWorldName = S.worldList?.curWorld?.name;
             const worldStats = curWorldName && json.worlds ? json.worlds[curWorldName] : null;
-            const weatherLabels = { clear: "Clair", rain: "Pluie", thunder: "Orage" };
+            const weatherLabels = { clear: "Clear", rain: "Rain", thunder: "Thunder" };
             let html = `<div>TPS: <strong style="color:${tpsColor}">${json.tps}</strong> · MSPT: ${json.mspt}ms</div>`;
             if (worldStats) {
-                html += `<div>Heure: ${formatMcTime(worldStats.time)} · ${weatherLabels[worldStats.weather] || worldStats.weather}</div>`;
+                html += `<div>Time: ${formatMcTime(worldStats.time)} · ${weatherLabels[worldStats.weather] || worldStats.weather}</div>`;
                 html += `<div>Chunks: ${worldStats.loaded_chunks} (total: ${json.total_loaded_chunks})</div>`;
             } else {
-                html += `<div>Chunks chargés: ${json.total_loaded_chunks}</div>`;
+                html += `<div>Loaded chunks: ${json.total_loaded_chunks}</div>`;
             }
             container.innerHTML = html;
         });
