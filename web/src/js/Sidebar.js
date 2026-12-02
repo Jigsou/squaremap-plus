@@ -38,6 +38,12 @@ class Sidebar {
     sidebar;
     /** @type {HTMLButtonElement} */
     toggleButton;
+    /** @type {HTMLDivElement} */
+    scaleBar;
+    /** @type {HTMLDivElement} */
+    scaleLine;
+    /** @type {HTMLSpanElement} */
+    scaleLabel;
     /** @type {boolean} */
     showSidebar;
     /** @type {boolean} */
@@ -95,6 +101,19 @@ class Sidebar {
 
         document.body.appendChild(this.toggleButton);
         document.body.appendChild(this.sidebar);
+
+        // Mini scale bar (bottom-right)
+        this.scaleBar = document.createElement("div");
+        this.scaleBar.id = "mc-scale-bar";
+        this.scaleLabel = document.createElement("span");
+        this.scaleLabel.className = "mc-scale-label";
+        this.scaleLine = document.createElement("div");
+        this.scaleLine.className = "mc-scale-line";
+        this.scaleBar.appendChild(this.scaleLabel);
+        this.scaleBar.appendChild(this.scaleLine);
+        document.body.appendChild(this.scaleBar);
+
+        S.map.on("zoom zoomend", () => this.updateScaleBar());
 
         // Header with settings gear button
         const header = document.createElement("div");
@@ -205,7 +224,6 @@ class Sidebar {
         const settingsDiv = document.createElement("div");
         settingsDiv.id = "settings-content";
 
-        // Auto-compact overlapping players (default ON)
         const autoCompactLabel = document.createElement("label");
         const autoCompactBox = document.createElement("input");
         autoCompactBox.type = "checkbox";
@@ -219,7 +237,6 @@ class Sidebar {
         autoCompactLabel.appendChild(document.createTextNode("Auto-compact overlapping"));
         settingsDiv.appendChild(autoCompactLabel);
 
-        // Global compact mode
         const compactLabel = document.createElement("label");
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
@@ -235,7 +252,6 @@ class Sidebar {
         compactLabel.appendChild(document.createTextNode("Always compact (name only)"));
         settingsDiv.appendChild(compactLabel);
 
-        // Player trails toggle
         const trailsLabel = document.createElement("label");
         const trailsBox = document.createElement("input");
         trailsBox.type = "checkbox";
@@ -251,7 +267,6 @@ class Sidebar {
         trailsLabel.appendChild(document.createTextNode("Player movement trails"));
         settingsDiv.appendChild(trailsLabel);
 
-        // Update rate selector
         const intervalRow = document.createElement("div");
         intervalRow.className = "mc-setting-row";
         const intervalLabel = document.createElement("span");
@@ -280,7 +295,6 @@ class Sidebar {
         intervalRow.appendChild(select);
         settingsDiv.appendChild(intervalRow);
 
-        // Shortcuts legend
         const shortcutsHint = document.createElement("div");
         shortcutsHint.className = "mc-shortcuts-hint";
         shortcutsHint.textContent = "Keys: M menu · R ruler · 1-3 worlds · Esc cancel";
@@ -300,7 +314,6 @@ class Sidebar {
         this.statsTimer = window.setInterval(() => this.refreshStats(statsDiv, playerSelect, playerStatsDiv), 5000);
         this.refreshStats(statsDiv, playerSelect, playerStatsDiv);
 
-        // Keyboard shortcuts
         this.keyHandler = (e) => {
             const tag = e.target?.tagName;
             if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") {
@@ -330,6 +343,30 @@ class Sidebar {
             }
         };
         window.addEventListener("keydown", this.keyHandler);
+    }
+    updateScaleBar() {
+        if (!S.scale) {
+            return;
+        }
+        const p1 = S.map.containerPointToLatLng([0, 0]);
+        const p2 = S.map.containerPointToLatLng([100, 0]);
+        const blocksPer100Px = Math.abs(S.toPoint(p2).x - S.toPoint(p1).x);
+        if (!blocksPer100Px || !Number.isFinite(blocksPer100Px)) {
+            return;
+        }
+        const steps = [1, 2, 5, 10, 20, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000];
+        let bestBlocks = steps[steps.length - 1];
+        let bestWidth = 80;
+        for (const blocks of steps) {
+            const px = (blocks / blocksPer100Px) * 100;
+            if (px >= 50 && px <= 125) {
+                bestBlocks = blocks;
+                bestWidth = Math.round(px);
+                break;
+            }
+        }
+        this.scaleLine.style.width = `${bestWidth}px`;
+        this.scaleLabel.textContent = `${bestBlocks} blocks`;
     }
     refreshStats(container, playerSelect, playerStatsDiv) {
         void fetchJSON("tiles/stats.json").then((json) => {
@@ -409,6 +446,7 @@ class Sidebar {
         if (this.keyHandler) {
             window.removeEventListener("keydown", this.keyHandler);
         }
+        this.scaleBar.remove();
         this.toggleButton.remove();
         this.sidebar.remove();
     }

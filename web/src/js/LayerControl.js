@@ -82,13 +82,11 @@ class LayerControl {
      * @returns {L.TileLayer}
      */
     setupTileLayer(world, changes) {
-        // setup the map tile layer
         if (this.tileLayer != null) {
             S.map.removeLayer(this.tileLayer);
         }
         this.tileLayer = this.createTileLayer(world, changes);
 
-        // refresh player's control
         this.removeOverlay(this.playersLayer);
         if (world.player_tracker.show_controls) {
             this.addOverlay(world.player_tracker.label, this.playersLayer, world.player_tracker.default_hidden);
@@ -109,6 +107,7 @@ class LayerControl {
             revalidate: !S.staticMode,
             leafletOptions: {
                 tileSize: 512,
+                minZoom: -3,
                 minNativeZoom: 0,
                 maxNativeZoom: world.zoom.max,
                 errorTileUrl: "images/clear.png",

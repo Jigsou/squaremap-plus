@@ -45,11 +45,9 @@ class World {
         this.loadCount = 0;
     }
     tick() {
-        // refresh map tile layer
         if (!S.staticMode) {
             this.tickTiles();
         }
-        // load and draw markers
         if (!S.staticMode && S.tick_count % this.marker_update_interval === 0) {
             this.tickMarkers();
         }
@@ -59,7 +57,6 @@ class World {
         }
     }
     tickTiles() {
-        // one poll at a time, so responses can't apply out of order
         if (this.tilesPolling || !this.ownsTileLayer()) {
             return;
         }
@@ -72,7 +69,6 @@ class World {
             })
             .finally(() => (this.tilesPolling = false));
     }
-    // false while this world's layer isn't the one on the map, such as while it loads
     ownsTileLayer() {
         return this.tileLayer != null && this.tileLayer === S.layerControl.tileLayer;
     }
@@ -104,7 +100,6 @@ class World {
      */
     load(callback) {
         const load = ++this.loadCount;
-        // the tile layer starts from the change log as of before its tiles load
         const changes = S.staticMode ? Promise.resolve(null) : this.fetchChanges();
         void fetchJSON(`tiles/${this.name}/settings.json`).then(
             /** @param {WorldSettings | null} json */
@@ -113,7 +108,6 @@ class World {
                     return;
                 }
                 const initialChanges = await changes;
-                // another world or a newer load of this one took over while waiting
                 if (this !== S.worldList.curWorld || this.loadCount !== load) {
                     return;
                 }
@@ -124,33 +118,23 @@ class World {
                 this.marker_update_interval = json.marker_update_interval;
                 this.staticNeedsMarkerTick = true;
 
-                // set the scale for our projection calculations
                 S.setScale(this.zoom.max);
 
-                // set center and zoom
                 S.centerOn(this.spawn.x, this.spawn.z, this.zoom.def)
-                    .setMinZoom(0) // extra zoom out doesn't work :(
+                    .setMinZoom(-3)
                     .setMaxZoom(this.zoom.max + this.zoom.extra);
 
-                // update page title
                 document.title = S.title.replace(/{world}/g, this.display_name);
-
-                // setup background
                 document.getElementById("map").style.background = this.getBackground();
 
-                // setup tile layers
                 this.tileLayer = S.layerControl.setupTileLayer(this, initialChanges);
 
-                // force clear player markers
                 S.playerList.clearPlayerMarkers();
-
-                // tick now, reset counter
                 S.tick_count = 0;
                 S.tick();
-
-                // force clear player markers
                 S.playerList.clearPlayerMarkers();
 
+                S.sidebar?.updateScaleBar();
                 S.startLoop();
                 if (callback != null) {
                     callback(this);
@@ -170,26 +154,18 @@ class World {
         }
     }
     markers(json) {
-        // check if json is iterable
         if (json == null || !(Symbol.iterator in Object(json))) {
             return;
         }
-        // iterate layers
         for (const entry of json) {
-            // check if layer exists and needs updating
             let layer = this.markerLayers.get(entry.id);
             if (layer != null) {
                 if (layer.timestamp === entry.timestamp) {
-                    continue; // skip
+                    continue;
                 }
-                // clear existing layer to rebuild
                 S.layerControl.removeOverlay(layer);
-                // TODO
-                // implement marker tracker instead of clearing
-                // to reduce possible client side lag
             }
 
-            // setup the layer
             layer = new L.LayerGroup();
             layer.order = entry.order;
             layer.id = entry.id;
@@ -197,12 +173,10 @@ class World {
             layer.setZIndex(entry.z_index);
             this.markerLayers.set(layer.id, layer);
 
-            // setup the layer control
             if (entry.control === true) {
                 S.layerControl.addOverlay(entry.name, layer, entry.hide);
             }
 
-            // setup the markers
             for (const shape in entry.markers) {
                 let marker;
                 const opts = new Options(entry.markers[shape]);
