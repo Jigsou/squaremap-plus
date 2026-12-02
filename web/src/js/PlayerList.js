@@ -13,6 +13,8 @@ class PlayerList {
     following;
     /** @type {boolean} */
     firstTick;
+    /** @type {boolean} */
+    isZooming;
     /** @type {string} */
     label;
     /** @type {PlayersData | null} */
@@ -27,8 +29,27 @@ class PlayerList {
         this.jsonCache = null;
         this.following = null;
         this.firstTick = true;
+        this.isZooming = false;
         this.label = json.player_list_label;
         S.map.createPane("nameplate").style.zIndex = 1000;
+
+        S.map.on("zoomstart", () => {
+            this.isZooming = true;
+        });
+        S.map.on("zoomend", () => {
+            this.isZooming = false;
+            if (this.following != null) {
+                const player = this.players.get(this.following);
+                if (player != null) {
+                    this.panToPlayer(player, false);
+                }
+            }
+        });
+        S.map.on("dragstart", () => {
+            if (this.following != null) {
+                this.followPlayerMarker(null);
+            }
+        });
     }
     tick() {
         const update = () => {
@@ -73,17 +94,23 @@ class PlayerList {
         if (player == null || !S.worldList.worlds.has(player.world)) {
             return false;
         }
-        S.worldList.showWorld(player.world, () => this.panToPlayer(player));
+        S.worldList.showWorld(player.world, () => this.panToPlayer(player, true));
         return true;
     }
     /**
      * @param {Player} player
+     * @param {boolean} [animate=true]
      */
-    panToPlayer(player) {
-        if (S.worldList.curWorld?.name !== player.world || player.position == null) {
+    panToPlayer(player, animate = true) {
+        if (this.isZooming || S.worldList.curWorld?.name !== player.world || player.position == null) {
             return;
         }
-        S.map.panTo(S.toLatLng(player.position.x, player.position.z));
+        const target = S.toLatLng(player.position.x, player.position.z);
+        const current = S.map.getCenter();
+        if (Math.abs(current.lat - target.lat) < 0.0001 && Math.abs(current.lng - target.lng) < 0.0001) {
+            return;
+        }
+        S.map.panTo(target, { animate, duration: 0.2, noMoveStart: true });
     }
     /**
      * @param {Player} player
@@ -108,9 +135,13 @@ class PlayerList {
 
         const link = S.createElement("a", player.uuid, this);
         link.onclick = function (e) {
+            e.stopPropagation();
+            if (this.parent.following === this.id) {
+                this.parent.followPlayerMarker(null);
+                return;
+            }
             if (this.parent.showPlayer(this.id)) {
                 this.parent.followPlayerMarker(this.id);
-                e.stopPropagation();
             }
         };
         link.appendChild(head);
@@ -188,13 +219,13 @@ class PlayerList {
             }
         }
 
-        if (this.following != null) {
+        if (this.following != null && !this.isZooming) {
             const player = this.players.get(this.following);
             if (player != null && S.worldList.curWorld != null && S.worldList.worlds.has(player.world)) {
                 if (player.world !== S.worldList.curWorld.name) {
-                    S.worldList.showWorld(player.world, () => this.panToPlayer(player));
+                    S.worldList.showWorld(player.world, () => this.panToPlayer(player, true));
                 } else {
-                    this.panToPlayer(player);
+                    this.panToPlayer(player, true);
                 }
             }
         }
@@ -208,7 +239,7 @@ class PlayerList {
         this.markers.clear();
     }
     /**
-     * @param {string} uuid
+     * @param {string | null} uuid
      */
     followPlayerMarker(uuid) {
         if (this.following !== null && this.following !== uuid) {
