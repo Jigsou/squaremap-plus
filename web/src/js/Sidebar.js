@@ -1,6 +1,7 @@
 import { Fieldset } from "./util/Fieldset.js";
 import { S } from "./Squaremap.js";
 import { fetchJSON } from "./util/fetch.ts";
+import { MapTools } from "./MapTools.js";
 
 const COMPACT_STORAGE_KEY = "squaremap_compact_nameplates";
 
@@ -49,6 +50,8 @@ class Sidebar {
     stats;
     /** @type {Fieldset} */
     settings;
+    /** @type {MapTools} */
+    tools;
     /** @type {number | null} */
     statsTimer;
     /** @type {string | null} */
@@ -96,6 +99,9 @@ class Sidebar {
         const mapPanel = document.createElement("div");
         mapPanel.className = "mc-tab-panel active";
 
+        const toolsPanel = document.createElement("div");
+        toolsPanel.className = "mc-tab-panel";
+
         const playerStatsPanel = document.createElement("div");
         playerStatsPanel.className = "mc-tab-panel";
 
@@ -107,9 +113,10 @@ class Sidebar {
 
         const tabDefs = [
             { label: "Map", panel: mapPanel },
+            { label: "Tools", panel: toolsPanel },
             { label: "Players", panel: playerStatsPanel },
             { label: "Server", panel: statsPanel },
-            { label: "Settings", panel: settingsPanel },
+            { label: "Config", panel: settingsPanel },
         ];
 
         const tabButtons = tabDefs.map((def, idx) => {
@@ -135,6 +142,9 @@ class Sidebar {
 
         this.players = new Fieldset("players", json.player_list_label.replace(/{cur}/g, 0).replace(/{max}/g, 0));
         mapPanel.appendChild(this.players.element);
+
+        // Tools tab
+        this.tools = new MapTools(toolsPanel);
 
         // Player Stats tab
         this.playerStats = new Fieldset("player-stats-box", "In-Game Stats");
@@ -213,6 +223,7 @@ class Sidebar {
         settingsPanel.appendChild(this.settings.element);
 
         this.sidebar.appendChild(mapPanel);
+        this.sidebar.appendChild(toolsPanel);
         this.sidebar.appendChild(playerStatsPanel);
         this.sidebar.appendChild(statsPanel);
         this.sidebar.appendChild(settingsPanel);
