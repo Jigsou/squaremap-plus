@@ -3,7 +3,10 @@ import { S } from "./Squaremap.js";
 
 const DAY_NIGHT_KEY = "squaremap_day_night_tint";
 const OFFSCREEN_KEY = "squaremap_offscreen_indicators";
-const ADMIN_PASS_KEY = "squaremap_admin_pass";
+
+function getAdminPassword() {
+    return S.sidebar?.features?.adminPassword || "";
+}
 
 class MapUpgrades {
     constructor() {
@@ -12,16 +15,17 @@ class MapUpgrades {
         this.allowPings = true;
         this.zones = [];
         this.zoneLayerGroup = L.layerGroup().addTo(S.map);
+        this.drawLayerGroup = L.layerGroup().addTo(S.map);
         this.pingLayerGroup = L.layerGroup().addTo(S.map);
         this.pingMarkers = new Map();
         this.drawingZone = false;
         this.drawPoints = [];
-        this.drawPreview = null;
         this.lastWorld = null;
+        this.lastContextCoords = null;
         this.tickCounter = 0;
 
         this.initOffscreenContainer();
-        this.initMiddleClickPing();
+        this.initContextMenuPingAndMobileDoubleTap();
         this.initSettingsObserver();
         this.initAdminObserver();
         this.initMapListeners();
@@ -53,6 +57,16 @@ class MapUpgrades {
             this.drawPoints.push([Math.round(pt.x), Math.round(pt.y)]);
             this.renderDrawPreview();
         });
+        S.map.on("contextmenu", (e) => {
+            if (S.worldList.curWorld) {
+                const pt = S.toPoint(e.latlng);
+                this.lastContextCoords = {
+                    world: S.worldList.curWorld.name,
+                    x: Math.round(pt.x),
+                    z: Math.round(pt.y),
+                };
+            }
+        });
         document.addEventListener("keydown", (e) => {
             if (e.key === "Escape" && this.drawingZone) {
                 this.cancelZoneDrawing();
@@ -60,44 +74,90 @@ class MapUpgrades {
         });
     }
 
-    initMiddleClickPing() {
-        const mapEl = document.getElementById("map");
-        if (!mapEl) {
-            return;
-        }
-        mapEl.addEventListener("mousedown", (e) => {
-            if (e.button === 1) {
-                e.preventDefault();
-            }
-        });
-        mapEl.addEventListener("auxclick", async (e) => {
-            if (e.button !== 1 || !this.allowPings || !S.worldList.curWorld) {
+    initContextMenuPingAndMobileDoubleTap() {
+        // Inject red "Ping here" into the right-click context menu when allowPings is enabled
+        const injectPingOption = () => {
+            const menu = document.getElementById("mc-context-menu");
+            if (!menu || !this.allowPings || !this.lastContextCoords) {
                 return;
             }
-            e.preventDefault();
-            const rect = mapEl.getBoundingClientRect();
-            const containerPoint = L.point(e.clientX - rect.left, e.clientY - rect.top);
-            const latlng = S.map.containerPointToLatLng(containerPoint);
-            const pt = S.toPoint(latlng);
-            const payload = {
-                world: S.worldList.curWorld.name,
-                x: Math.round(pt.x),
-                z: Math.round(pt.y),
-                color: "#55ff55",
-            };
-            try {
-                const res = await fetch("api/pings", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify(payload),
-                });
-                if (res.ok) {
-                    void this.pollPings();
-                }
-            } catch {
-                // ignore
+            if (menu.querySelector(".mc-ctx-ping")) {
+                return;
             }
-        });
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "mc-ctx-item mc-ctx-ping";
+            btn.textContent = "● Ping here";
+            btn.addEventListener("click", async () => {
+                const coords = this.lastContextCoords;
+                menu.style.display = "none";
+                if (!coords) {
+                    return;
+                }
+                try {
+                    const res = await fetch("api/pings", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            world: coords.world,
+                            x: coords.x,
+                            z: coords.z,
+                            color: "#ff5555",
+                        }),
+                    });
+                    if (res.ok) {
+                        void this.pollPings();
+                    }
+                } catch {
+                    // ignore
+                }
+            });
+            menu.insertBefore(btn, menu.firstChild);
+        };
+
+        const menuObs = new MutationObserver(injectPingOption);
+        menuObs.observe(document.body, { childList: true, subtree: true });
+
+        // Mobile double-tap opens the context menu instead of zooming
+        const mapEl = document.getElementById("map");
+        if (mapEl) {
+            let lastTapTime = 0;
+            let lastTapX = 0;
+            let lastTapY = 0;
+            mapEl.addEventListener(
+                "touchend",
+                (e) => {
+                    if (e.changedTouches.length !== 1) {
+                        return;
+                    }
+                    const touch = e.changedTouches[0];
+                    const now = Date.now();
+                    const dt = now - lastTapTime;
+                    const dist = Math.hypot(touch.clientX - lastTapX, touch.clientY - lastTapY);
+                    if (dt > 0 && dt < 320 && dist < 35) {
+                        e.preventDefault();
+                        lastTapTime = 0;
+                        const rect = mapEl.getBoundingClientRect();
+                        const containerPoint = L.point(touch.clientX - rect.left, touch.clientY - rect.top);
+                        const latlng = S.map.containerPointToLatLng(containerPoint);
+                        S.map.fire("contextmenu", {
+                            latlng,
+                            containerPoint,
+                            originalEvent: {
+                                preventDefault() {},
+                                clientX: touch.clientX,
+                                clientY: touch.clientY,
+                            },
+                        });
+                    } else {
+                        lastTapTime = now;
+                        lastTapX = touch.clientX;
+                        lastTapY = touch.clientY;
+                    }
+                },
+                { passive: false },
+            );
+        }
     }
 
     tick() {
@@ -114,13 +174,13 @@ class MapUpgrades {
         if (this.tickCounter % 4 === 0) {
             void this.pollPings();
         }
-        if (this.tickCounter % 16 === 0) {
+        if (this.tickCounter % 12 === 0) {
             void this.updateDayNightTint();
         }
     }
 
     /* ========================
-     * 1. Off-Screen Indicators
+     * 1. Off-Screen Indicators (clean head + small name + minimal arrow)
      * ======================== */
     updateOffscreenIndicators() {
         if (!this.offscreenContainer) {
@@ -132,11 +192,10 @@ class MapUpgrades {
         }
         const curWorld = S.worldList.curWorld.name;
         const size = S.map.getSize();
-        const pad = 28;
+        const padX = 48;
+        const padY = 44;
         const cx = size.x / 2;
         const cy = size.y / 2;
-        const centerWorldPt = S.toPoint(S.map.getCenter());
-        const htmlParts = [];
         const items = [];
 
         for (const player of S.playerList.players.values()) {
@@ -150,19 +209,16 @@ class MapUpgrades {
             const dx = pt.x - cx;
             const dy = pt.y - cy;
             const angle = Math.atan2(dy, dx);
-            const maxX = cx - pad;
-            const maxY = cy - pad;
+            const maxX = Math.max(20, cx - padX);
+            const maxY = Math.max(20, cy - padY);
             const scale = Math.min(
                 dx !== 0 ? Math.abs(maxX / dx) : Infinity,
                 dy !== 0 ? Math.abs(maxY / dy) : Infinity,
             );
-            const ex = cx + dx * scale;
-            const ey = cy + dy * scale;
-            const distBlocks = Math.round(
-                Math.hypot(player.position.x - centerWorldPt.x, player.position.z - centerWorldPt.y),
-            );
+            const ex = Math.min(size.x - padX, Math.max(padX, cx + dx * scale));
+            const ey = Math.min(size.y - padY, Math.max(padY, cy + dy * scale));
             const deg = Math.round((angle * 180) / Math.PI);
-            items.push({ player, ex, ey, deg, distBlocks });
+            items.push({ player, ex, ey, deg });
         }
 
         this.offscreenContainer.innerHTML = "";
@@ -172,11 +228,11 @@ class MapUpgrades {
             btn.className = "mc-offscreen-pill";
             btn.style.left = `${Math.round(item.ex)}px`;
             btn.style.top = `${Math.round(item.ey)}px`;
-            btn.title = `${item.player.name} (${item.distBlocks}m) — click to center`;
+            btn.title = `${item.player.name} — click to center`;
             btn.innerHTML = `
-                <span class="mc-offscreen-arrow" style="transform:rotate(${item.deg}deg)">➤</span>
+                <span class="mc-offscreen-arrow-ring" style="transform:rotate(${item.deg}deg)"><span class="mc-offscreen-arrow"></span></span>
                 <img class="head" src="${item.player.getHeadUrl()}" alt="${item.player.name}" />
-                <span class="mc-offscreen-dist">${item.distBlocks}m</span>
+                <span class="mc-offscreen-name">${item.player.name}</span>
             `;
             btn.onclick = (ev) => {
                 ev.stopPropagation();
@@ -184,7 +240,6 @@ class MapUpgrades {
             };
             this.offscreenContainer.appendChild(btn);
         }
-        void htmlParts;
     }
 
     /* ========================
@@ -197,12 +252,16 @@ class MapUpgrades {
 
     async pollPings() {
         try {
-            const res = await fetch("api/pings");
+            const res = await fetch("api/pings", { cache: "no-store" });
             if (!res.ok) {
                 return;
             }
             const data = await res.json();
             this.allowPings = data.allowPings !== false;
+            const cb = document.getElementById("mc-admin-allow-pings");
+            if (cb && cb.checked !== this.allowPings) {
+                cb.checked = this.allowPings;
+            }
             const curWorld = S.worldList.curWorld?.name;
             const activeIds = new Set();
 
@@ -215,7 +274,7 @@ class MapUpgrades {
                     if (!this.pingMarkers.has(p.id)) {
                         const icon = L.divIcon({
                             className: "mc-ping-wrapper",
-                            html: `<div class="mc-ping-pulse" style="--ping-color:${p.color || "#55ff55"}"><span></span></div>`,
+                            html: `<div class="mc-ping-pulse" style="--ping-color:${p.color || "#ff5555"}"><span></span></div>`,
                             iconSize: [32, 32],
                             iconAnchor: [16, 16],
                         });
@@ -247,7 +306,8 @@ class MapUpgrades {
             return;
         }
         const curWorld = S.worldList.curWorld?.name || "";
-        const isOverworld = curWorld.includes("overworld") || curWorld === "world";
+        const lower = curWorld.toLowerCase();
+        const isOverworld = !lower.includes("nether") && !lower.includes("the_end") && !lower.includes("_end");
         if (!this.dayNightEnabled || !isOverworld) {
             tilePane.style.filter = "";
             return;
@@ -263,7 +323,7 @@ class MapUpgrades {
                 tilePane.style.filter = "";
                 return;
             }
-            const t = wStats.time % 24000;
+            const t = ((wStats.time % 24000) + 24000) % 24000;
             let nightFactor = 0;
             if (t >= 13000 && t <= 23000) {
                 nightFactor = 1;
@@ -275,9 +335,9 @@ class MapUpgrades {
             if (nightFactor <= 0.02) {
                 tilePane.style.filter = "";
             } else {
-                const brightness = (1 - nightFactor * 0.28).toFixed(2);
-                const saturate = (1 - nightFactor * 0.15).toFixed(2);
-                const hue = Math.round(-nightFactor * 10);
+                const brightness = (1 - nightFactor * 0.34).toFixed(2);
+                const saturate = (1 - nightFactor * 0.18).toFixed(2);
+                const hue = Math.round(-nightFactor * 12);
                 tilePane.style.filter = `brightness(${brightness}) saturate(${saturate}) hue-rotate(${hue}deg)`;
             }
         } catch {
@@ -290,7 +350,7 @@ class MapUpgrades {
      * ======================== */
     async loadZones() {
         try {
-            const res = await fetch("api/zones");
+            const res = await fetch("api/zones", { cache: "no-store" });
             if (!res.ok) {
                 return;
             }
@@ -319,7 +379,7 @@ class MapUpgrades {
                 color,
                 weight: 2,
                 fillColor: color,
-                fillOpacity: 0.2,
+                fillOpacity: 0.22,
             });
             poly.bindTooltip(z.name || "Zone", {
                 sticky: true,
@@ -331,29 +391,48 @@ class MapUpgrades {
     }
 
     renderDrawPreview() {
-        if (this.drawPreview) {
-            S.map.removeLayer(this.drawPreview);
-            this.drawPreview = null;
+        this.drawLayerGroup.clearLayers();
+        const drawBtn = document.getElementById("mc-zone-draw-btn");
+        if (drawBtn && this.drawingZone) {
+            drawBtn.textContent = `Drawing (${this.drawPoints.length})... Esc`;
         }
         if (this.drawPoints.length === 0) {
             return;
         }
         const latlngs = this.drawPoints.map(([x, z]) => S.toLatLng(x, z));
-        this.drawPreview = L.polygon(latlngs, {
-            color: "#ffdd55",
-            weight: 2,
-            dashArray: "5, 5",
-            fillOpacity: 0.15,
-        }).addTo(S.map);
+        for (const ll of latlngs) {
+            L.circleMarker(ll, {
+                radius: 5,
+                color: "#000000",
+                weight: 1.5,
+                fillColor: "#ffdd55",
+                fillOpacity: 1,
+                interactive: false,
+            }).addTo(this.drawLayerGroup);
+        }
+        if (latlngs.length === 2) {
+            L.polyline(latlngs, {
+                color: "#ffdd55",
+                weight: 2,
+                dashArray: "5, 5",
+                interactive: false,
+            }).addTo(this.drawLayerGroup);
+        } else if (latlngs.length >= 3) {
+            L.polygon(latlngs, {
+                color: "#ffdd55",
+                weight: 2,
+                dashArray: "5, 5",
+                fillColor: "#ffdd55",
+                fillOpacity: 0.18,
+                interactive: false,
+            }).addTo(this.drawLayerGroup);
+        }
     }
 
     cancelZoneDrawing() {
         this.drawingZone = false;
         this.drawPoints = [];
-        if (this.drawPreview) {
-            S.map.removeLayer(this.drawPreview);
-            this.drawPreview = null;
-        }
+        this.drawLayerGroup.clearLayers();
         const drawBtn = document.getElementById("mc-zone-draw-btn");
         if (drawBtn) {
             drawBtn.classList.remove("active");
@@ -361,12 +440,12 @@ class MapUpgrades {
         }
     }
 
-    async saveZones(password) {
+    async saveZones() {
         const res = await fetch("api/zones", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
-                "X-Admin-Password": password,
+                "X-Admin-Password": getAdminPassword(),
             },
             body: JSON.stringify(this.zones),
         });
@@ -412,20 +491,20 @@ class MapUpgrades {
             if (!editor || document.getElementById("mc-admin-upgrades")) {
                 return;
             }
-            const getPwd = () => sessionStorage.getItem(ADMIN_PASS_KEY) || localStorage.getItem(ADMIN_PASS_KEY) || "";
             const wrap = document.createElement("div");
             wrap.id = "mc-admin-upgrades";
             wrap.className = "mc-admin-upgrades";
             wrap.innerHTML = `
                 <label class="mc-admin-check">
                     <input type="checkbox" id="mc-admin-allow-pings" ${this.allowPings ? "checked" : ""}>
-                    <span>Allow Map Pings (Middle-Click)</span>
+                    <span>Allow Map Pings</span>
                 </label>
                 <div class="mc-admin-subhead">Server Broadcast</div>
                 <div class="mc-input-row">
                     <input type="text" id="mc-admin-broadcast-input" class="mc-input" placeholder="Send message to chat..." maxlength="256">
                     <button type="button" id="mc-admin-broadcast-btn" class="mc-btn mc-btn-compact">Send</button>
                 </div>
+                <div id="mc-admin-broadcast-status" class="mc-shortcuts-hint" style="display:none"></div>
                 <div class="mc-admin-subhead">Zones / Territories</div>
                 <div class="mc-input-row">
                     <input type="text" id="mc-zone-name-input" class="mc-input" placeholder="Zone name...">
@@ -441,18 +520,23 @@ class MapUpgrades {
 
             wrap.querySelector("#mc-admin-allow-pings").onchange = async (e) => {
                 const allowPings = e.target.checked;
-                this.allowPings = allowPings;
-                await fetch("api/admin/settings", {
+                const res = await fetch("api/admin/settings", {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json",
-                        "X-Admin-Password": getPwd(),
+                        "X-Admin-Password": getAdminPassword(),
                     },
                     body: JSON.stringify({ allowPings }),
                 });
-                void this.pollPings();
+                if (res.ok) {
+                    this.allowPings = allowPings;
+                    void this.pollPings();
+                } else {
+                    e.target.checked = this.allowPings;
+                }
             };
 
+            const statusEl = wrap.querySelector("#mc-admin-broadcast-status");
             const sendBroadcast = async () => {
                 const input = wrap.querySelector("#mc-admin-broadcast-input");
                 const msg = input.value.trim();
@@ -463,13 +547,22 @@ class MapUpgrades {
                     method: "POST",
                     headers: {
                         "Content-Type": "text/plain; charset=utf-8",
-                        "X-Admin-Password": getPwd(),
+                        "X-Admin-Password": getAdminPassword(),
                     },
                     body: msg,
                 });
+                statusEl.style.display = "block";
                 if (res.ok) {
                     input.value = "";
+                    statusEl.textContent = "Broadcast sent!";
+                    statusEl.style.color = "#55ff55";
+                } else {
+                    statusEl.textContent = "Failed to send broadcast";
+                    statusEl.style.color = "#ff5555";
                 }
+                setTimeout(() => {
+                    statusEl.style.display = "none";
+                }, 2000);
             };
             wrap.querySelector("#mc-admin-broadcast-btn").onclick = sendBroadcast;
             wrap.querySelector("#mc-admin-broadcast-input").onkeydown = (e) => {
@@ -486,7 +579,7 @@ class MapUpgrades {
                     this.drawingZone = true;
                     this.drawPoints = [];
                     drawBtn.classList.add("active");
-                    drawBtn.textContent = "Drawing... (Esc)";
+                    drawBtn.textContent = "Drawing (0)... Esc";
                 }
             };
 
@@ -503,7 +596,7 @@ class MapUpgrades {
                     color: colorInput.value || "#55aa55",
                     points: [...this.drawPoints],
                 });
-                const ok = await this.saveZones(getPwd());
+                const ok = await this.saveZones();
                 if (ok) {
                     nameInput.value = "";
                     this.cancelZoneDrawing();
@@ -525,7 +618,6 @@ class MapUpgrades {
         if (!list) {
             return;
         }
-        const getPwd = () => sessionStorage.getItem(ADMIN_PASS_KEY) || localStorage.getItem(ADMIN_PASS_KEY) || "";
         list.innerHTML = "";
         for (const z of this.zones) {
             const row = document.createElement("div");
@@ -536,7 +628,7 @@ class MapUpgrades {
             `;
             row.querySelector("button").onclick = async () => {
                 this.zones = this.zones.filter((item) => item.id !== z.id);
-                await this.saveZones(getPwd());
+                await this.saveZones();
                 this.renderZones();
                 this.renderAdminZoneList();
             };

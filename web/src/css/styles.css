@@ -183,7 +183,7 @@ div.leaflet-control-layers.coordinates {
     color: #8ce08c;
 }
 
-/* Off-screen player direction pills */
+/* Off-screen player direction pills — clean head + small name + minimal arrow */
 #mc-offscreen-indicators {
     position: fixed;
     inset: 0;
@@ -195,18 +195,17 @@ div.leaflet-control-layers.coordinates {
     position: absolute;
     transform: translate(-50%, -50%);
     pointer-events: auto;
-    display: inline-flex;
+    display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 5px;
-    padding: 3px 6px;
-    background: rgba(24, 24, 24, 0.92);
+    gap: 2px;
+    padding: 4px 6px;
+    background: rgba(20, 20, 20, 0.9);
     color: #ffffff;
     border: 2px solid #0a0a0a;
     box-shadow:
         inset 1px 1px 0 #3a3a3a,
-        0 2px 8px rgba(0, 0, 0, 0.7);
-    font-family: Consolas, "Courier New", monospace;
-    font-size: 11px;
+        0 2px 8px rgba(0, 0, 0, 0.75);
     cursor: pointer;
     text-shadow: 1px 1px 0 #000000;
 }
@@ -214,18 +213,36 @@ div.leaflet-control-layers.coordinates {
     background: #263826;
     border-color: #55aa55;
 }
+.mc-offscreen-arrow-ring {
+    position: absolute;
+    inset: -10px;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
 .mc-offscreen-arrow {
-    display: inline-block;
-    color: #55ff55;
-    font-size: 11px;
-    line-height: 1;
+    width: 0;
+    height: 0;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-left: 7px solid #55ff55;
+    filter: drop-shadow(0 0 2px #000000);
 }
 .mc-offscreen-pill img.head {
-    width: 14px;
-    height: 14px;
+    width: 20px;
+    height: 20px;
+    display: block;
 }
-.mc-offscreen-dist {
-    color: #cccccc;
+.mc-offscreen-name {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 9px;
+    line-height: 1;
+    color: #e6e6e6;
+    max-width: 64px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* Temporary shared map pings */
@@ -256,7 +273,7 @@ div.leaflet-control-layers.coordinates {
     content: "";
     position: absolute;
     inset: 0;
-    border: 3px solid var(--ping-color, #55ff55);
+    border: 3px solid var(--ping-color, #ff5555);
     border-radius: 50%;
     animation: mc-ping-ring 1.6s ease-out infinite;
 }
@@ -267,8 +284,8 @@ div.leaflet-control-layers.coordinates {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--ping-color, #55ff55);
-    box-shadow: 0 0 8px var(--ping-color, #55ff55);
+    background: var(--ping-color, #ff5555);
+    box-shadow: 0 0 8px var(--ping-color, #ff5555);
 }
 
 /* Zone hover tooltip */
@@ -403,6 +420,15 @@ div.leaflet-control-layers.coordinates {
     background: #2b2b2b;
     border-color: #454545;
     color: #ffffff;
+}
+.mc-ctx-ping {
+    color: #ff5555;
+    font-weight: 700;
+}
+.mc-ctx-ping:hover {
+    background: #3a1a1a;
+    border-color: #883333;
+    color: #ff7777;
 }
 
 /* Shared Waypoints — compact pixel icon box, expands on hover */
@@ -888,33 +914,29 @@ div.leaflet-control-layers.coordinates {
     box-sizing: border-box;
 }
 
-/* Mobile & Touch Optimizations */
+/* Mobile & Touch Optimizations — compact & comfortable */
 @media (max-width: 768px), (pointer: coarse) {
     #sidebar-toggle {
-        width: 42px;
-        height: 42px;
-        font-size: 20px;
+        width: 36px;
+        height: 36px;
+        font-size: 17px;
     }
     #sidebar {
         width: calc(100vw - 20px);
-        max-width: 380px;
+        max-width: 340px;
     }
     .mc-tab,
     .mc-btn,
     #mc-chat-toggle {
-        min-height: 36px;
-        font-size: 13px;
+        min-height: 30px;
+        font-size: 12px;
     }
     .mc-icon-btn {
-        width: 32px;
-        height: 32px;
-        font-size: 15px;
+        width: 28px;
+        height: 28px;
+        font-size: 14px;
     }
     #sidebar fieldset a {
-        padding: 9px 10px;
-    }
-    .mc-offscreen-pill {
-        padding: 5px 8px;
-        font-size: 12px;
+        padding: 7px 8px;
     }
 }
