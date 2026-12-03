@@ -111,6 +111,9 @@ public final class PlayerDataPublisher implements Runnable {
                 if (worldConfig.PLAYER_TRACKER_HIDE_MAP_INVISIBILITY_EQUIPMENT && hasMapInvisibilityItemEquipped(player)) {
                     return;
                 }
+                if (player.isShiftKeyDown() || player.isCrouching()) {
+                    return;
+                }
                 if (this.playerManager.hidden(player) || this.playerManager.otherwiseHidden(player)) {
                     return;
                 }
