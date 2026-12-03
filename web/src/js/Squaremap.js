@@ -5,6 +5,7 @@ import { UICoordinates } from "./UICoordinates.js";
 import { UILink } from "./UILink.js";
 import { LayerControl } from "./LayerControl.js";
 import { MapUpgrades } from "./MapUpgrades.js";
+import { MapPolish } from "./MapPolish.js";
 import { fetchJSON } from "./util/fetch.ts";
 import L from "leaflet";
 import "./addons/Ellipse.js";
@@ -36,6 +37,8 @@ class SquaremapMap {
     uiLink;
     /** @type {MapUpgrades | null} */
     upgrades;
+    /** @type {MapPolish | null} */
+    polish;
     /** @type {number} */
     tick_count;
     /** @type {boolean} */
@@ -69,6 +72,7 @@ class SquaremapMap {
         this.tick_count = 1;
         this.looping = false;
         this.upgrades = null;
+        this.polish = null;
         const savedInterval = Number(localStorage.getItem(UPDATE_INTERVAL_KEY));
         this.updateInterval = [250, 500, 1000, 2000].includes(savedInterval) ? savedInterval : 500;
 
@@ -124,6 +128,7 @@ class SquaremapMap {
                 this.coordinates = new UICoordinates(json.ui.coordinates, this.getUrlParam("show_coordinates", "true") === "true");
                 this.uiLink = new UILink(json.ui.link, this.getUrlParam("show_link_button", "true") === "true");
                 this.upgrades = new MapUpgrades();
+                this.polish = new MapPolish();
 
                 this.showControls = this.getUrlParam("show_controls", "true") === "true";
                 if (!this.showControls) {
