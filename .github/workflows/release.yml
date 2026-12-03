@@ -7,9 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v1.0.0)"
+        description: "Release tag (e.g. v1.1.0)"
         required: true
-        default: "v1.0.0"
+        default: "v1.1.0"
+      changelog:
+        description: "Changelog notes (optional — leave empty to auto-generate)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -50,5 +54,6 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           name: "squaremap-plus ${{ github.event.inputs.tag || github.ref_name }}"
-          generate_release_notes: true
+          body: ${{ github.event.inputs.changelog }}
+          generate_release_notes: ${{ github.event.inputs.changelog == '' }}
           files: release-assets/squaremap-plus-mc26.3-*.jar
