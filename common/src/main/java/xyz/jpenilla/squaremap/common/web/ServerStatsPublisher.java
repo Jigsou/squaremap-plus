@@ -72,7 +72,7 @@ public final class ServerStatsPublisher implements Runnable {
             totalChunks += loadedChunks;
 
             final Map<String, Object> worldStats = new HashMap<>();
-            worldStats.put("time", world.getDayTime() % 24000L);
+            worldStats.put("time", Math.floorMod(world.getOverworldClockTime(), 24000L));
             worldStats.put("weather", world.isThundering() ? "thunder" : (world.isRaining() ? "rain" : "clear"));
             worldStats.put("loaded_chunks", loadedChunks);
             worlds.put(WorldIdentifiers.webName(world), worldStats);
