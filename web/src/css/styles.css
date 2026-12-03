@@ -43,6 +43,33 @@ img.leaflet-tile {
     background: #555555;
 }
 
+/* Subtle bottom-center toast (e.g. Copied!) */
+#mc-toast {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translate(-50%, 6px);
+    z-index: 10010;
+    pointer-events: none;
+    opacity: 0;
+    background: rgba(24, 24, 24, 0.92);
+    color: #8ce08c;
+    border: 1.5px solid #0a0a0a;
+    box-shadow:
+        inset 1px 1px 0 #3a3a3a,
+        0 3px 10px rgba(0, 0, 0, 0.6);
+    padding: 4px 10px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    text-shadow: 1px 1px 0 #000000;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+}
+#mc-toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+}
+
 /* Minecraft-style dark beveled controls */
 .leaflet-bar,
 .leaflet-control-layers {
