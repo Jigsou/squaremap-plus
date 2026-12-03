@@ -112,12 +112,10 @@ public final class PlayerDataPublisher implements Runnable {
                 if (worldConfig.PLAYER_TRACKER_HIDE_MAP_INVISIBILITY_EQUIPMENT && hasMapInvisibilityItemEquipped(player)) {
                     return;
                 }
-                if (AdminWaypointsHandler.isHideSneaking() && (player.isShiftKeyDown() || player.isCrouching())) {
-                    return;
-                }
                 if (this.playerManager.hidden(player) || this.playerManager.otherwiseHidden(player)) {
                     return;
                 }
+                final boolean hideMapPosition = AdminWaypointsHandler.isHideSneaking() && (player.isShiftKeyDown() || player.isCrouching());
                 final Map<String, Object> playerEntry = new HashMap<>();
                 final Vec3 playerLoc = player.position();
                 final String worldName = WorldIdentifiers.webName(world);
@@ -132,7 +130,7 @@ public final class PlayerDataPublisher implements Runnable {
                 playerEntry.put("session_seconds", Math.max(0L, (nowMs - startMs) / 1000L));
                 playerEntry.put("xp_level", player.experienceLevel);
                 playerEntry.put("biome", biomeName(world, player));
-                if (worldConfig.PLAYER_TRACKER_ENABLED) {
+                if (worldConfig.PLAYER_TRACKER_ENABLED && !hideMapPosition) {
                     playerEntry.put("x", Mth.floor(playerLoc.x()));
                     playerEntry.put("y", Mth.floor(playerLoc.y()));
                     playerEntry.put("z", Mth.floor(playerLoc.z()));
