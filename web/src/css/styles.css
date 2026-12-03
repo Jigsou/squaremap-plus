@@ -438,10 +438,14 @@ div.leaflet-control-layers.coordinates {
     color: #ff5555;
     font-weight: 700;
 }
-.mc-ctx-ping:hover {
+.mc-ctx-ping:hover:not(:disabled) {
     background: #3a1a1a;
     border-color: #883333;
     color: #ff7777;
+}
+.mc-ctx-ping:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
 }
 
 /* Shared Waypoints — compact pixel icon box, expands on hover */
@@ -845,6 +849,7 @@ div.leaflet-control-layers.coordinates {
 .mc-input-row,
 .mc-btn-row {
     display: flex;
+    align-items: center;
     gap: 4px;
 }
 .mc-input {
@@ -863,6 +868,23 @@ div.leaflet-control-layers.coordinates {
 .mc-select:focus {
     outline: none;
     border-color: #55aa55;
+}
+.mc-wp-icon-preview {
+    width: 28px;
+    height: 28px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(24, 24, 24, 0.94);
+    border: 2px solid #ffaa00;
+    box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.12);
+}
+.mc-wp-icon-preview svg {
+    width: 15px;
+    height: 15px;
+    display: block;
 }
 .mc-color-input {
     width: 38px;
@@ -931,8 +953,9 @@ div.leaflet-control-layers.coordinates {
 }
 .mc-setting-row {
     display: flex;
-    flex-direction: column;
-    gap: 4px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     padding: 4px;
     font-size: 12px;
 }
@@ -951,7 +974,9 @@ div.leaflet-control-layers.coordinates {
     font-size: 12px;
     font-family: Consolas, "Courier New", monospace;
     cursor: pointer;
-    width: 100%;
+    width: auto;
+    max-width: 100%;
+    align-self: flex-start;
     box-sizing: border-box;
 }
 
