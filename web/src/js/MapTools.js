@@ -1,6 +1,10 @@
 import L from "leaflet";
 import { S } from "./Squaremap.js";
 
+const WALK_BPS = 4.317;
+const SPRINT_BPS = 5.612;
+const ELYTRA_BPS = 30;
+
 class MapTools {
     /** @type {boolean} */
     measuring;
@@ -16,8 +20,16 @@ class MapTools {
     previewLine;
     /** @type {HTMLDivElement} */
     measureOutput;
+    /** @type {HTMLDivElement} */
+    measureHint;
     /** @type {HTMLButtonElement} */
     measureBtn;
+    /** @type {HTMLButtonElement} */
+    undoBtn;
+    /** @type {HTMLButtonElement} */
+    clearBtn;
+    /** @type {HTMLButtonElement} */
+    copyRouteBtn;
     /** @type {HTMLButtonElement} */
     pickBtn;
     /** @type {HTMLInputElement} */
@@ -36,12 +48,43 @@ class MapTools {
         this.currentSegment = [];
         this.measureLayer = L.layerGroup().addTo(S.map);
         this.previewLine = null;
+        this.statEls = {};
 
         this.buildPortalSection(container);
         this.buildMeasureSection(container);
 
         S.map.on("click", (e) => this.onMapClick(e));
         S.map.on("mousemove", (e) => this.onMouseMove(e));
+        document.addEventListener("keydown", (e) => this.onKeyDown(e));
+    }
+
+    async copyText(text) {
+        try {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(text);
+                return true;
+            }
+        } catch (_) {
+            // fall through to the legacy method
+        }
+        try {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            ta.style.position = "fixed";
+            ta.style.opacity = "0";
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand("copy");
+            ta.remove();
+            return ok;
+        } catch (_) {
+            return false;
+        }
+    }
+
+    flashLabel(button, text, original) {
+        button.textContent = text;
+        setTimeout(() => (button.textContent = original), 1200);
     }
 
     buildPortalSection(container) {
@@ -95,12 +138,11 @@ class MapTools {
         copyBtn.type = "button";
         copyBtn.className = "mc-btn";
         copyBtn.textContent = "Copy";
-        copyBtn.addEventListener("click", () => {
+        copyBtn.addEventListener("click", async () => {
             const res = this.computePortal();
             if (res) {
-                void navigator.clipboard?.writeText(`${res.x} ${res.z}`);
-                copyBtn.textContent = "Copied!";
-                setTimeout(() => (copyBtn.textContent = "Copy"), 1000);
+                const ok = await this.copyText(`${res.x} ${res.z}`);
+                this.flashLabel(copyBtn, ok ? "Copied!" : "Copy failed", "Copy");
             }
         });
 
@@ -117,6 +159,28 @@ class MapTools {
         container.appendChild(fs);
     }
 
+    addStatRow(key, label, strong = false) {
+        const row = document.createElement("div");
+        row.className = "mc-stat-row";
+        const l = document.createElement("span");
+        l.className = "mc-stat-label";
+        l.textContent = label;
+        const v = document.createElement(strong ? "strong" : "span");
+        row.appendChild(l);
+        row.appendChild(v);
+        this.measureOutput.appendChild(row);
+        this.statEls[key] = v;
+    }
+
+    makeButton(text, onClick) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "mc-btn";
+        b.textContent = text;
+        b.addEventListener("click", onClick);
+        return b;
+    }
+
     buildMeasureSection(container) {
         const fs = document.createElement("fieldset");
         const legend = document.createElement("legend");
@@ -129,32 +193,61 @@ class MapTools {
         const btnRow = document.createElement("div");
         btnRow.className = "mc-btn-row";
 
-        this.measureBtn = document.createElement("button");
-        this.measureBtn.type = "button";
-        this.measureBtn.className = "mc-btn";
-        this.measureBtn.textContent = "Start Measuring";
-        this.measureBtn.addEventListener("click", () => {
+        this.measureBtn = this.makeButton("Start Measuring", () => {
             this.setMeasuring(!this.measuring);
+            this.measureBtn.blur();
         });
-
-        const clearBtn = document.createElement("button");
-        clearBtn.type = "button";
-        clearBtn.className = "mc-btn";
-        clearBtn.textContent = "Clear";
-        clearBtn.addEventListener("click", () => this.clearMeasure());
+        this.undoBtn = this.makeButton("Undo", () => this.undoLastPoint());
+        this.clearBtn = this.makeButton("Clear", () => this.clearMeasure());
 
         btnRow.appendChild(this.measureBtn);
-        btnRow.appendChild(clearBtn);
+        btnRow.appendChild(this.undoBtn);
+        btnRow.appendChild(this.clearBtn);
         body.appendChild(btnRow);
+
+        const btnRow2 = document.createElement("div");
+        btnRow2.className = "mc-btn-row";
+        this.copyRouteBtn = this.makeButton("Copy route", async () => {
+            const ok = await this.copyText(this.buildRouteText());
+            this.flashLabel(this.copyRouteBtn, ok ? "Copied!" : "Copy failed", "Copy route");
+        });
+        btnRow2.appendChild(this.copyRouteBtn);
+        body.appendChild(btnRow2);
+
+        this.measureHint = document.createElement("div");
+        this.measureHint.className = "mc-stat-row";
+        this.measureHint.style.opacity = "0.8";
+        this.measureHint.style.fontSize = "11px";
+        body.appendChild(this.measureHint);
 
         this.measureOutput = document.createElement("div");
         this.measureOutput.className = "mc-measure-stats";
-        this.measureOutput.innerHTML =
-            '<div class="mc-stat-row"><span class="mc-stat-label">Distance</span><span>0 blocks</span></div>';
+        this.addStatRow("points", "Points");
+        this.addStatRow("distance", "Distance", true);
+        this.addStatRow("nether", "Nether (/8)");
+        this.addStatRow("walk", "Walk / Sprint");
+        this.addStatRow("elytra", "Elytra");
         body.appendChild(this.measureOutput);
 
         fs.appendChild(body);
         container.appendChild(fs);
+
+        this.updateHint();
+        this.renderMeasureStats(null);
+        this.updateButtons();
+    }
+
+    updateHint() {
+        this.measureHint.textContent = this.measuring
+            ? "Click to add points. Backspace = undo, Enter = finish."
+            : "Press Start Measuring, then click the map.";
+    }
+
+    updateButtons() {
+        const hasPoints = this.getAllSegments().some((seg) => seg.length > 0);
+        this.undoBtn.disabled = !hasPoints;
+        this.clearBtn.disabled = !hasPoints && !this.measuring;
+        this.copyRouteBtn.disabled = !hasPoints;
     }
 
     setPickingPortal(active) {
@@ -191,6 +284,8 @@ class MapTools {
         this.measureBtn.classList.toggle("active", this.measuring);
         this.measureBtn.textContent = this.measuring ? "Stop (Esc)" : "Start Measuring";
         S.map.getContainer().style.cursor = this.measuring ? "crosshair" : "";
+        this.updateHint();
+        this.updateButtons();
     }
 
     clearPreviewLine() {
@@ -205,8 +300,45 @@ class MapTools {
         this.currentSegment = [];
         this.measureLayer.clearLayers();
         this.clearPreviewLine();
-        this.measureOutput.innerHTML =
-            '<div class="mc-stat-row"><span class="mc-stat-label">Distance</span><span>0 blocks</span></div>';
+        if (this.measuring) {
+            this.setMeasuring(false);
+        }
+        this.renderMeasureStats(null);
+        this.updateButtons();
+    }
+
+    undoLastPoint() {
+        if (this.currentSegment.length === 0 && this.measureSegments.length > 0) {
+            this.currentSegment = this.measureSegments.pop();
+        }
+        if (this.currentSegment.length > 0) {
+            this.currentSegment.pop();
+        }
+        if (!this.measuring && this.currentSegment.length > 0) {
+            this.measureSegments.push(this.currentSegment);
+            this.currentSegment = [];
+        }
+        this.clearPreviewLine();
+        this.redrawMeasure();
+    }
+
+    onKeyDown(e) {
+        if (!this.measuring) {
+            return;
+        }
+        const t = e.target;
+        const tag = t && t.tagName;
+        if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) {
+            return;
+        }
+        const key = typeof e.key === "string" ? e.key : "";
+        if (key === "Backspace" || ((e.ctrlKey || e.metaKey) && key.toLowerCase() === "z")) {
+            e.preventDefault();
+            this.undoLastPoint();
+        } else if (key === "Enter") {
+            e.preventDefault();
+            this.setMeasuring(false);
+        }
     }
 
     computePortal() {
@@ -296,6 +428,27 @@ class MapTools {
                     interactive: false,
                 }).addTo(this.measureLayer);
             }
+            for (let i = 1; i < seg.length; i++) {
+                const a = seg[i - 1];
+                const b = seg[i];
+                const d = Math.round(Math.hypot(b.x - a.x, b.z - a.z));
+                if (d <= 0) {
+                    continue;
+                }
+                const mid = L.latLng((a.latlng.lat + b.latlng.lat) / 2, (a.latlng.lng + b.latlng.lng) / 2);
+                const labelStyle =
+                    "position:absolute;transform:translate(-50%,-50%);background:#1b1b1b;color:#ffdd66;" +
+                    "border:1px solid #000;padding:0 4px;font:11px/16px monospace;white-space:nowrap;pointer-events:none;";
+                L.marker(mid, {
+                    icon: L.divIcon({
+                        className: "mc-leg-label",
+                        html: `<span style="${labelStyle}">${d}</span>`,
+                        iconSize: [0, 0],
+                    }),
+                    interactive: false,
+                    keyboard: false,
+                }).addTo(this.measureLayer);
+            }
             seg.forEach((p, idx) => {
                 L.circleMarker(p.latlng, {
                     radius: 4.5,
@@ -310,38 +463,51 @@ class MapTools {
         });
 
         this.renderMeasureStats(null);
+        this.updateButtons();
     }
 
-    renderMeasureStats(cursorPt) {
+    computeTotals(cursorPt) {
         const allSegments = this.getAllSegments();
-        let totalBlocks = 0;
-        let totalPoints = 0;
+        let blocks = 0;
+        let points = 0;
         allSegments.forEach((seg) => {
-            totalPoints += seg.length;
+            points += seg.length;
             for (let i = 1; i < seg.length; i++) {
-                totalBlocks += Math.hypot(seg[i].x - seg[i - 1].x, seg[i].z - seg[i - 1].z);
+                blocks += Math.hypot(seg[i].x - seg[i - 1].x, seg[i].z - seg[i - 1].z);
             }
         });
         if (cursorPt && this.currentSegment.length > 0) {
             const last = this.currentSegment[this.currentSegment.length - 1];
-            totalBlocks += Math.hypot(cursorPt.x - last.x, cursorPt.z - last.z);
+            blocks += Math.hypot(cursorPt.x - last.x, cursorPt.z - last.z);
         }
+        return { blocks, points };
+    }
 
-        const rounded = Math.round(totalBlocks);
-        const netherBlocks = Math.round(totalBlocks / 8);
-        const walkSec = Math.round(totalBlocks / 4.317);
-        const sprintSec = Math.round(totalBlocks / 5.612);
-        const elytraSec = Math.round(totalBlocks / 30);
+    buildRouteText() {
+        const segments = this.getAllSegments().filter((seg) => seg.length > 0);
+        const { blocks } = this.computeTotals(null);
+        const lines = [`Route: ${Math.round(blocks)} blocks`];
+        segments.forEach((seg, s) => {
+            if (segments.length > 1) {
+                lines.push(`Segment ${s + 1}`);
+            }
+            seg.forEach((p, i) => lines.push(`#${i + 1} (${p.x}, ${p.z})`));
+        });
+        return lines.join("\n");
+    }
 
+    renderMeasureStats(cursorPt) {
+        const { blocks, points } = this.computeTotals(cursorPt);
         const fmtTime = (s) => (s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`);
+        const walkSec = Math.round(blocks / WALK_BPS);
+        const sprintSec = Math.round(blocks / SPRINT_BPS);
+        const elytraSec = Math.round(blocks / ELYTRA_BPS);
 
-        this.measureOutput.innerHTML = `
-            <div class="mc-stat-row"><span class="mc-stat-label">Points</span><span>${totalPoints}</span></div>
-            <div class="mc-stat-row"><span class="mc-stat-label">Distance</span><strong>${rounded} blocks</strong></div>
-            <div class="mc-stat-row"><span class="mc-stat-label">Nether (/8)</span><span>${netherBlocks} blocks</span></div>
-            <div class="mc-stat-row"><span class="mc-stat-label">Walk / Sprint</span><span>${fmtTime(walkSec)} / ${fmtTime(sprintSec)}</span></div>
-            <div class="mc-stat-row"><span class="mc-stat-label">Elytra</span><span>${fmtTime(elytraSec)}</span></div>
-        `;
+        this.statEls.points.textContent = String(points);
+        this.statEls.distance.textContent = `${Math.round(blocks)} blocks`;
+        this.statEls.nether.textContent = `${Math.round(blocks / 8)} blocks`;
+        this.statEls.walk.textContent = `${fmtTime(walkSec)} / ${fmtTime(sprintSec)}`;
+        this.statEls.elytra.textContent = fmtTime(elytraSec);
     }
 }
 
