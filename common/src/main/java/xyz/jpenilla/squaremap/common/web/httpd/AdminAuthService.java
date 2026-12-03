@@ -39,8 +39,8 @@ final class AdminAuthService {
         final InetSocketAddress addr = exchange.getSourceAddress();
         if (addr != null && addr.getAddress() != null) {
             final InetAddress inet = addr.getAddress();
-            // Trust reverse-proxy headers only when connection comes from loopback or private LAN
-            if (inet.isLoopbackAddress() || inet.isSiteLocalAddress()) {
+            // Trust reverse-proxy headers only when connection originates from local loopback
+            if (inet.isLoopbackAddress()) {
                 final String cfIp = exchange.getRequestHeaders().getFirst("CF-Connecting-IP");
                 if (cfIp != null && !cfIp.isBlank()) {
                     return cfIp.trim();
@@ -110,7 +110,10 @@ final class AdminAuthService {
         try {
             if (Files.exists(this.passwordFile)) {
                 final String pwd = Files.readString(this.passwordFile, StandardCharsets.UTF_8).trim();
-                return pwd.isEmpty() ? null : pwd;
+                if (pwd.isEmpty() || pwd.equals(LEGACY_DEFAULT_PASSWORD)) {
+                    return null;
+                }
+                return pwd;
             }
         } catch (final IOException e) {
             Logging.logger().warn("Failed to read admin password file; denying admin access", e);
@@ -143,7 +146,6 @@ final class AdminAuthService {
         final long now = System.currentTimeMillis();
         this.pruneIfNeeded(now);
 
-        // Atomically reserve/check rate-limit slot before comparing password
         final AtomicBoolean blocked = new AtomicBoolean(false);
         this.authFailuresByIp.compute(ip, (k, state) -> {
             if (state == null || now - state[0] > AUTH_WINDOW_MS) {
