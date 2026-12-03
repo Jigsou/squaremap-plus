@@ -4,6 +4,7 @@ import { ContextMenuEnhancer } from "./features/ContextMenuEnhancer.js";
 import { ZonesToggle } from "./features/ZonesToggle.js";
 import { LayersBridge } from "./features/LayersBridge.js";
 import { SettingsOrganizer } from "./features/SettingsOrganizer.js";
+import { DynamicMinZoom } from "./features/DynamicMinZoom.js";
 
 class MapPolish {
     constructor() {
@@ -13,6 +14,7 @@ class MapPolish {
         this.zonesToggle = new ZonesToggle();
         this.layersBridge = new LayersBridge();
         this.settingsOrganizer = new SettingsOrganizer();
+        this.dynamicMinZoom = new DynamicMinZoom();
     }
 }
 

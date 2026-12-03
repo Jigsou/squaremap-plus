@@ -75,7 +75,6 @@ export class AdminUIEnhancer {
                 return;
             }
 
-            // Sync collapsed state class on Admin fieldset so no empty black box remains when collapsed
             const fs = editor.closest("fieldset");
             const body = fs?.querySelector(":scope > .mc-tool-body");
             const collapseBtn = fs?.querySelector(".mc-admin-collapse-btn");
@@ -160,7 +159,7 @@ export class AdminUIEnhancer {
         decorate();
     }
 
-    // Prominent quick-access Settings button next to the top-right sidebar toggle
+    // Quick-access Settings button shown ONLY when the sidebar is closed (no duplicate icon)
     initSettingsFab() {
         if (document.getElementById("mc-settings-fab")) {
             return;
@@ -175,5 +174,15 @@ export class AdminUIEnhancer {
             S.sidebar?.openSettings?.();
         });
         document.body.appendChild(fab);
+
+        const sidebar = document.getElementById("sidebar");
+        if (sidebar) {
+            const syncFab = () => {
+                fab.style.display = sidebar.classList.contains("show") ? "none" : "flex";
+            };
+            const obs = new MutationObserver(syncFab);
+            obs.observe(sidebar, { attributes: true, attributeFilter: ["class"] });
+            syncFab();
+        }
     }
 }

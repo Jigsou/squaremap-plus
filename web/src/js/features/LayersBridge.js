@@ -1,19 +1,38 @@
 import { S } from "../Squaremap.js";
 
 /**
- * Bridges Leaflet's native layer checkboxes (Spawn, World Border, Players, etc.)
+ * Bridges Leaflet's native layer checkboxes (Spawn, World Border, Players)
  * into the Squaremap+ Settings panel and merges Spawn visibility with Shared Waypoints.
+ * Uses live DOM lookups so world switches never break bindings.
  */
 export class LayersBridge {
     constructor() {
-        this.spawnInput = null;
-        this.worldBorderInput = null;
-        this.playersInput = null;
         this.init();
     }
 
+    findNativeCheckbox(matcher) {
+        const overlays = document.querySelector(".leaflet-control-layers-overlays");
+        if (!overlays) {
+            return null;
+        }
+        const labels = Array.from(overlays.querySelectorAll("label"));
+        for (const lbl of labels) {
+            const name = (lbl.textContent || "").trim().toLowerCase();
+            if (matcher(name)) {
+                return lbl.querySelector('input[type="checkbox"]');
+            }
+        }
+        return null;
+    }
+
+    setNativeChecked(matcher, checked) {
+        const input = this.findNativeCheckbox(matcher);
+        if (input && input.checked !== checked) {
+            input.click();
+        }
+    }
+
     init() {
-        let obs = null;
         const sync = () => {
             const overlays = document.querySelector(".leaflet-control-layers-overlays");
             const settings = document.getElementById("settings-content");
@@ -21,85 +40,62 @@ export class LayersBridge {
                 return;
             }
 
-            const labels = Array.from(overlays.querySelectorAll("label"));
-            if (labels.length === 0) {
-                return;
-            }
-
-            labels.forEach((lbl) => {
-                const input = lbl.querySelector('input[type="checkbox"]');
-                const name = (lbl.textContent || "").trim().toLowerCase();
-                if (!input) {
-                    return;
-                }
-                if (name === "spawn") {
-                    this.spawnInput = input;
-                } else if (name.includes("world border") || name.includes("border")) {
-                    this.worldBorderInput = input;
-                } else if (name === "players") {
-                    this.playersInput = input;
-                }
-            });
-
             this.bindSpawnToWaypoints(settings);
             this.injectProxyToggle(
                 settings,
                 "mc-layer-worldborder",
                 "Show world border",
-                this.worldBorderInput,
+                (n) => n.includes("border"),
             );
             this.injectProxyToggle(
                 settings,
                 "mc-layer-players",
                 "Show players on map",
-                this.playersInput,
+                (n) => n === "players" || n.includes("player"),
             );
-
-            if (obs && (this.spawnInput || this.worldBorderInput || this.playersInput)) {
-                obs.disconnect();
-                obs = null;
-            }
         };
 
-        obs = new MutationObserver(sync);
+        // Re-sync whenever Leaflet rebuilds its overlays (e.g. on world switch)
+        const obs = new MutationObserver(sync);
         obs.observe(document.body, { childList: true, subtree: true });
         sync();
     }
 
     bindSpawnToWaypoints(settings) {
-        if (!this.spawnInput) {
-            return;
-        }
         const wpLabel = Array.from(settings.querySelectorAll("label")).find((l) =>
             /shared waypoints/i.test(l.textContent || ""),
         );
         const wpCb = wpLabel?.querySelector('input[type="checkbox"]');
-        if (!wpCb || wpCb.dataset.spawnMerged === "true") {
+        if (!wpCb) {
             return;
         }
-        wpCb.dataset.spawnMerged = "true";
-
-        const syncSpawn = () => {
-            if (this.spawnInput && this.spawnInput.checked !== wpCb.checked) {
-                this.spawnInput.click();
-            }
-        };
-        wpCb.addEventListener("change", syncSpawn);
-        syncSpawn();
+        if (wpCb.dataset.spawnMerged !== "true") {
+            wpCb.dataset.spawnMerged = "true";
+            wpCb.addEventListener("change", () => {
+                this.setNativeChecked((n) => n.includes("spawn"), wpCb.checked);
+            });
+        }
+        // Keep Spawn synced with Waypoints checkbox (including after world switch)
+        this.setNativeChecked((n) => n.includes("spawn"), wpCb.checked);
     }
 
-    injectProxyToggle(settings, id, labelText, nativeInput) {
-        if (!nativeInput || document.getElementById(id)) {
+    injectProxyToggle(settings, id, labelText, matcher) {
+        const nativeInput = this.findNativeCheckbox(matcher);
+        if (!nativeInput) {
             return;
         }
-        const label = document.createElement("label");
-        label.innerHTML = `<input type="checkbox" id="${id}" ${nativeInput.checked ? "checked" : ""}> ${labelText}`;
-        const cb = label.querySelector("input");
-        cb.addEventListener("change", () => {
-            if (nativeInput.checked !== cb.checked) {
-                nativeInput.click();
-            }
-        });
-        settings.appendChild(label);
+        let cb = document.getElementById(id);
+        if (!cb) {
+            const label = document.createElement("label");
+            label.innerHTML = `<input type="checkbox" id="${id}" ${nativeInput.checked ? "checked" : ""}> ${labelText}`;
+            cb = label.querySelector("input");
+            cb.addEventListener("change", () => {
+                this.setNativeChecked(matcher, cb.checked);
+            });
+            settings.appendChild(label);
+        } else if (nativeInput.checked !== cb.checked) {
+            // Keep newly recreated Leaflet layer aligned with user's toggle
+            nativeInput.click();
+        }
     }
 }
