@@ -3,9 +3,14 @@ import { S } from "./Squaremap.js";
 
 const DAY_NIGHT_KEY = "squaremap_day_night_tint";
 const OFFSCREEN_KEY = "squaremap_offscreen_indicators";
+const ADMIN_COLLAPSED_KEY = "squaremap_admin_collapsed";
 
 function getAdminPassword() {
     return S.sidebar?.features?.adminPassword || "";
+}
+
+function isAdminLoggedIn() {
+    return Boolean(S.sidebar?.features?.isAdmin && S.sidebar?.features?.adminPassword);
 }
 
 class MapUpgrades {
@@ -19,7 +24,9 @@ class MapUpgrades {
         this.pingLayerGroup = L.layerGroup().addTo(S.map);
         this.pingMarkers = new Map();
         this.drawingZone = false;
+        this.editingZoneId = null;
         this.drawPoints = [];
+        this.cursorLatLng = null;
         this.lastWorld = null;
         this.lastContextCoords = null;
         this.tickCounter = 0;
@@ -28,6 +35,7 @@ class MapUpgrades {
         this.initContextMenuPingAndMobileDoubleTap();
         this.initSettingsObserver();
         this.initAdminObserver();
+        this.initChatBroadcastBar();
         this.initMapListeners();
 
         void this.loadZones();
@@ -48,6 +56,12 @@ class MapUpgrades {
     initMapListeners() {
         S.map.on("move zoom", () => {
             this.updateOffscreenIndicators();
+        });
+        S.map.on("mousemove", (e) => {
+            if (this.drawingZone) {
+                this.cursorLatLng = e.latlng;
+                this.renderDrawPreview();
+            }
         });
         S.map.on("click", (e) => {
             if (!this.drawingZone || !S.worldList.curWorld) {
@@ -75,7 +89,6 @@ class MapUpgrades {
     }
 
     initContextMenuPingAndMobileDoubleTap() {
-        // Inject red "Ping here" into the right-click context menu when allowPings is enabled
         const injectPingOption = () => {
             const menu = document.getElementById("mc-context-menu");
             if (!menu || !this.allowPings || !this.lastContextCoords) {
@@ -160,6 +173,57 @@ class MapUpgrades {
         }
     }
 
+    initChatBroadcastBar() {
+        const tryInject = () => {
+            const chatBox = document.getElementById("mc-chat-box");
+            if (!chatBox) {
+                return;
+            }
+            let bar = document.getElementById("mc-chat-admin-bar");
+            if (!bar) {
+                bar = document.createElement("div");
+                bar.id = "mc-chat-admin-bar";
+                bar.className = "mc-chat-admin-bar";
+                bar.style.display = "none";
+                bar.innerHTML = `
+                    <input type="text" id="mc-chat-broadcast-input" class="mc-input" placeholder="Broadcast as [Server]..." maxlength="256">
+                    <button type="button" id="mc-chat-broadcast-btn" class="mc-btn mc-btn-compact">Send</button>
+                `;
+                chatBox.appendChild(bar);
+
+                const sendBroadcast = async () => {
+                    const input = bar.querySelector("#mc-chat-broadcast-input");
+                    const msg = input.value.trim();
+                    if (!msg || !isAdminLoggedIn()) {
+                        return;
+                    }
+                    const res = await fetch("api/admin/broadcast", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "text/plain; charset=utf-8",
+                            "X-Admin-Password": getAdminPassword(),
+                        },
+                        body: msg,
+                    });
+                    if (res.ok) {
+                        input.value = "";
+                    }
+                };
+                bar.querySelector("#mc-chat-broadcast-btn").onclick = sendBroadcast;
+                bar.querySelector("#mc-chat-broadcast-input").onkeydown = (e) => {
+                    if (e.key === "Enter") {
+                        void sendBroadcast();
+                    }
+                };
+            }
+            bar.style.display = isAdminLoggedIn() ? "flex" : "none";
+        };
+        const obs = new MutationObserver(tryInject);
+        obs.observe(document.body, { childList: true, subtree: true });
+        this.updateChatAdminBar = tryInject;
+        tryInject();
+    }
+
     tick() {
         this.tickCounter++;
         const curWorld = S.worldList.curWorld?.name || null;
@@ -171,6 +235,9 @@ class MapUpgrades {
             void this.updateDayNightTint();
         }
         this.updateOffscreenIndicators();
+        if (this.updateChatAdminBar) {
+            this.updateChatAdminBar();
+        }
         if (this.tickCounter % 4 === 0) {
             void this.pollPings();
         }
@@ -180,7 +247,7 @@ class MapUpgrades {
     }
 
     /* ========================
-     * 1. Off-Screen Indicators (clean head + small name + minimal arrow)
+     * 1. Off-Screen Indicators (frameless head + small name + minimal arrow)
      * ======================== */
     updateOffscreenIndicators() {
         if (!this.offscreenContainer) {
@@ -192,8 +259,8 @@ class MapUpgrades {
         }
         const curWorld = S.worldList.curWorld.name;
         const size = S.map.getSize();
-        const padX = 48;
-        const padY = 44;
+        const padX = 44;
+        const padY = 42;
         const cx = size.x / 2;
         const cy = size.y / 2;
         const items = [];
@@ -229,11 +296,30 @@ class MapUpgrades {
             btn.style.left = `${Math.round(item.ex)}px`;
             btn.style.top = `${Math.round(item.ey)}px`;
             btn.title = `${item.player.name} — click to center`;
-            btn.innerHTML = `
-                <span class="mc-offscreen-arrow-ring" style="transform:rotate(${item.deg}deg)"><span class="mc-offscreen-arrow"></span></span>
-                <img class="head" src="${item.player.getHeadUrl()}" alt="${item.player.name}" />
-                <span class="mc-offscreen-name">${item.player.name}</span>
-            `;
+
+            const ring = document.createElement("span");
+            ring.className = "mc-offscreen-arrow-ring";
+            ring.style.transform = `rotate(${item.deg}deg)`;
+            const arrow = document.createElement("span");
+            arrow.className = "mc-offscreen-arrow";
+            ring.appendChild(arrow);
+
+            const img = document.createElement("img");
+            img.className = "mc-offscreen-head";
+            img.alt = "";
+            img.src = item.player.getHeadUrl();
+            img.onerror = () => {
+                img.onerror = null;
+                img.src = item.player.getFallbackHeadUrl();
+            };
+
+            const name = document.createElement("span");
+            name.className = "mc-offscreen-name";
+            name.textContent = item.player.name;
+
+            btn.appendChild(ring);
+            btn.appendChild(img);
+            btn.appendChild(name);
             btn.onclick = (ev) => {
                 ev.stopPropagation();
                 S.playerList.showPlayer(item.player.uuid);
@@ -298,7 +384,7 @@ class MapUpgrades {
     }
 
     /* ========================
-     * 3. Day / Night Visual Tint
+     * 3. Day / Night Visual Tint (deeper night)
      * ======================== */
     async updateDayNightTint() {
         const tilePane = document.querySelector("#map .leaflet-tile-pane");
@@ -335,9 +421,9 @@ class MapUpgrades {
             if (nightFactor <= 0.02) {
                 tilePane.style.filter = "";
             } else {
-                const brightness = (1 - nightFactor * 0.34).toFixed(2);
-                const saturate = (1 - nightFactor * 0.18).toFixed(2);
-                const hue = Math.round(-nightFactor * 12);
+                const brightness = (1 - nightFactor * 0.48).toFixed(2);
+                const saturate = (1 - nightFactor * 0.25).toFixed(2);
+                const hue = Math.round(-nightFactor * 14);
                 tilePane.style.filter = `brightness(${brightness}) saturate(${saturate}) hue-rotate(${hue}deg)`;
             }
         } catch {
@@ -346,7 +432,7 @@ class MapUpgrades {
     }
 
     /* ========================
-     * 4. Admin Zones / Territories
+     * 4. Admin Zones / Territories (live preview + undo + edit)
      * ======================== */
     async loadZones() {
         try {
@@ -394,10 +480,7 @@ class MapUpgrades {
         this.drawLayerGroup.clearLayers();
         const drawBtn = document.getElementById("mc-zone-draw-btn");
         if (drawBtn && this.drawingZone) {
-            drawBtn.textContent = `Drawing (${this.drawPoints.length})... Esc`;
-        }
-        if (this.drawPoints.length === 0) {
-            return;
+            drawBtn.textContent = `Drawing (${this.drawPoints.length})`;
         }
         const latlngs = this.drawPoints.map(([x, z]) => S.toLatLng(x, z));
         for (const ll of latlngs) {
@@ -410,20 +493,29 @@ class MapUpgrades {
                 interactive: false,
             }).addTo(this.drawLayerGroup);
         }
-        if (latlngs.length === 2) {
+        if (latlngs.length >= 2) {
             L.polyline(latlngs, {
                 color: "#ffdd55",
                 weight: 2,
-                dashArray: "5, 5",
                 interactive: false,
             }).addTo(this.drawLayerGroup);
-        } else if (latlngs.length >= 3) {
+        }
+        if (latlngs.length >= 3) {
             L.polygon(latlngs, {
                 color: "#ffdd55",
-                weight: 2,
-                dashArray: "5, 5",
+                weight: 1.5,
+                dashArray: "4, 4",
                 fillColor: "#ffdd55",
-                fillOpacity: 0.18,
+                fillOpacity: 0.16,
+                interactive: false,
+            }).addTo(this.drawLayerGroup);
+        }
+        if (this.drawingZone && this.cursorLatLng && latlngs.length >= 1) {
+            L.polyline([latlngs[latlngs.length - 1], this.cursorLatLng], {
+                color: "#ffdd55",
+                weight: 1.5,
+                dashArray: "4, 4",
+                opacity: 0.75,
                 interactive: false,
             }).addTo(this.drawLayerGroup);
         }
@@ -431,12 +523,18 @@ class MapUpgrades {
 
     cancelZoneDrawing() {
         this.drawingZone = false;
+        this.editingZoneId = null;
         this.drawPoints = [];
+        this.cursorLatLng = null;
         this.drawLayerGroup.clearLayers();
         const drawBtn = document.getElementById("mc-zone-draw-btn");
         if (drawBtn) {
             drawBtn.classList.remove("active");
-            drawBtn.textContent = "Draw Zone";
+            drawBtn.textContent = "Draw";
+        }
+        const saveBtn = document.getElementById("mc-zone-finish-btn");
+        if (saveBtn) {
+            saveBtn.textContent = "Save";
         }
     }
 
@@ -453,7 +551,7 @@ class MapUpgrades {
     }
 
     /* ========================
-     * 5. Settings & Admin UI Injection
+     * 5. Settings & Simplified Collapsible Admin UI
      * ======================== */
     initSettingsObserver() {
         const tryInject = () => {
@@ -488,9 +586,38 @@ class MapUpgrades {
     initAdminObserver() {
         const tryInject = () => {
             const editor = document.querySelector(".mc-admin-editor");
-            if (!editor || document.getElementById("mc-admin-upgrades")) {
+            if (!editor) {
                 return;
             }
+
+            // Add collapse toggle to Admin fieldset legend
+            const fs = editor.closest("fieldset");
+            if (fs && !fs.querySelector(".mc-admin-collapse-btn")) {
+                const legend = fs.querySelector("legend");
+                const body = fs.querySelector(".mc-tool-body");
+                if (legend && body) {
+                    const collapsed = localStorage.getItem(ADMIN_COLLAPSED_KEY) === "true";
+                    body.style.display = collapsed ? "none" : "";
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "mc-admin-collapse-btn";
+                    btn.textContent = collapsed ? "▸" : "▾";
+                    btn.title = "Collapse / Expand Admin panel";
+                    btn.onclick = (e) => {
+                        e.stopPropagation();
+                        const isHidden = body.style.display === "none";
+                        body.style.display = isHidden ? "" : "none";
+                        btn.textContent = isHidden ? "▾" : "▸";
+                        localStorage.setItem(ADMIN_COLLAPSED_KEY, String(!isHidden));
+                    };
+                    legend.appendChild(btn);
+                }
+            }
+
+            if (document.getElementById("mc-admin-upgrades")) {
+                return;
+            }
+
             const wrap = document.createElement("div");
             wrap.id = "mc-admin-upgrades";
             wrap.className = "mc-admin-upgrades";
@@ -499,20 +626,15 @@ class MapUpgrades {
                     <input type="checkbox" id="mc-admin-allow-pings" ${this.allowPings ? "checked" : ""}>
                     <span>Allow Map Pings</span>
                 </label>
-                <div class="mc-admin-subhead">Server Broadcast</div>
-                <div class="mc-input-row">
-                    <input type="text" id="mc-admin-broadcast-input" class="mc-input" placeholder="Send message to chat..." maxlength="256">
-                    <button type="button" id="mc-admin-broadcast-btn" class="mc-btn mc-btn-compact">Send</button>
-                </div>
-                <div id="mc-admin-broadcast-status" class="mc-shortcuts-hint" style="display:none"></div>
-                <div class="mc-admin-subhead">Zones / Territories</div>
+                <div class="mc-admin-subhead">Zones</div>
                 <div class="mc-input-row">
                     <input type="text" id="mc-zone-name-input" class="mc-input" placeholder="Zone name...">
                     <input type="color" id="mc-zone-color-input" class="mc-color-input" value="#55aa55">
                 </div>
                 <div class="mc-btn-row">
-                    <button type="button" id="mc-zone-draw-btn" class="mc-btn">Draw Zone</button>
-                    <button type="button" id="mc-zone-finish-btn" class="mc-btn">Save Zone</button>
+                    <button type="button" id="mc-zone-draw-btn" class="mc-btn">Draw</button>
+                    <button type="button" id="mc-zone-undo-btn" class="mc-btn mc-btn-compact" title="Undo last point">↩</button>
+                    <button type="button" id="mc-zone-finish-btn" class="mc-btn active">Save</button>
                 </div>
                 <div id="mc-admin-zone-list" class="mc-admin-list"></div>
             `;
@@ -536,66 +658,58 @@ class MapUpgrades {
                 }
             };
 
-            const statusEl = wrap.querySelector("#mc-admin-broadcast-status");
-            const sendBroadcast = async () => {
-                const input = wrap.querySelector("#mc-admin-broadcast-input");
-                const msg = input.value.trim();
-                if (!msg) {
-                    return;
-                }
-                const res = await fetch("api/admin/broadcast", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "text/plain; charset=utf-8",
-                        "X-Admin-Password": getAdminPassword(),
-                    },
-                    body: msg,
-                });
-                statusEl.style.display = "block";
-                if (res.ok) {
-                    input.value = "";
-                    statusEl.textContent = "Broadcast sent!";
-                    statusEl.style.color = "#55ff55";
-                } else {
-                    statusEl.textContent = "Failed to send broadcast";
-                    statusEl.style.color = "#ff5555";
-                }
-                setTimeout(() => {
-                    statusEl.style.display = "none";
-                }, 2000);
-            };
-            wrap.querySelector("#mc-admin-broadcast-btn").onclick = sendBroadcast;
-            wrap.querySelector("#mc-admin-broadcast-input").onkeydown = (e) => {
-                if (e.key === "Enter") {
-                    void sendBroadcast();
-                }
-            };
-
             const drawBtn = wrap.querySelector("#mc-zone-draw-btn");
             drawBtn.onclick = () => {
                 if (this.drawingZone) {
                     this.cancelZoneDrawing();
                 } else {
                     this.drawingZone = true;
-                    this.drawPoints = [];
+                    if (!this.editingZoneId) {
+                        this.drawPoints = [];
+                    }
                     drawBtn.classList.add("active");
-                    drawBtn.textContent = "Drawing (0)... Esc";
+                    this.renderDrawPreview();
+                }
+            };
+
+            wrap.querySelector("#mc-zone-undo-btn").onclick = () => {
+                if (this.drawPoints.length > 0) {
+                    this.drawPoints.pop();
+                    this.renderDrawPreview();
                 }
             };
 
             wrap.querySelector("#mc-zone-finish-btn").onclick = async () => {
-                if (!this.drawingZone || this.drawPoints.length < 3 || !S.worldList.curWorld) {
+                if (!S.worldList.curWorld) {
                     return;
                 }
                 const nameInput = wrap.querySelector("#mc-zone-name-input");
                 const colorInput = wrap.querySelector("#mc-zone-color-input");
-                this.zones.push({
-                    id: Date.now().toString(36),
-                    world: S.worldList.curWorld.name,
-                    name: nameInput.value.trim() || "Zone",
-                    color: colorInput.value || "#55aa55",
-                    points: [...this.drawPoints],
-                });
+                const name = nameInput.value.trim() || "Zone";
+                const color = colorInput.value || "#55aa55";
+
+                if (this.editingZoneId) {
+                    const existing = this.zones.find((z) => z.id === this.editingZoneId);
+                    if (existing) {
+                        existing.name = name;
+                        existing.color = color;
+                        if (this.drawPoints.length >= 3) {
+                            existing.points = [...this.drawPoints];
+                        }
+                    }
+                } else {
+                    if (this.drawPoints.length < 3) {
+                        return;
+                    }
+                    this.zones.push({
+                        id: Date.now().toString(36),
+                        world: S.worldList.curWorld.name,
+                        name,
+                        color,
+                        points: [...this.drawPoints],
+                    });
+                }
+
                 const ok = await this.saveZones();
                 if (ok) {
                     nameInput.value = "";
@@ -605,7 +719,7 @@ class MapUpgrades {
                 }
             };
 
-            this.renderAdminZoneList();
+            void this.loadZones();
         };
 
         const obs = new MutationObserver(tryInject);
@@ -624,10 +738,30 @@ class MapUpgrades {
             row.className = "mc-stat-row";
             row.innerHTML = `
                 <span><span style="color:${z.color || "#55aa55"}">■</span> ${z.name}</span>
-                <button type="button" class="mc-mini-del">✕</button>
+                <span class="mc-zone-actions">
+                    <button type="button" class="mc-mini-edit" title="Edit zone">✎</button>
+                    <button type="button" class="mc-mini-del" title="Delete zone">✕</button>
+                </span>
             `;
-            row.querySelector("button").onclick = async () => {
+            row.querySelector(".mc-mini-edit").onclick = () => {
+                const nameInput = document.getElementById("mc-zone-name-input");
+                const colorInput = document.getElementById("mc-zone-color-input");
+                const drawBtn = document.getElementById("mc-zone-draw-btn");
+                const saveBtn = document.getElementById("mc-zone-finish-btn");
+                this.editingZoneId = z.id;
+                this.drawingZone = true;
+                this.drawPoints = Array.isArray(z.points) ? z.points.map((p) => [...p]) : [];
+                if (nameInput) nameInput.value = z.name || "";
+                if (colorInput) colorInput.value = z.color || "#55aa55";
+                if (drawBtn) drawBtn.classList.add("active");
+                if (saveBtn) saveBtn.textContent = "Update";
+                this.renderDrawPreview();
+            };
+            row.querySelector(".mc-mini-del").onclick = async () => {
                 this.zones = this.zones.filter((item) => item.id !== z.id);
+                if (this.editingZoneId === z.id) {
+                    this.cancelZoneDrawing();
+                }
                 await this.saveZones();
                 this.renderZones();
                 this.renderAdminZoneList();
