@@ -1,0 +1,42 @@
+name: Build & Release Fabric JAR
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Build Fabric JAR
+        run: ./gradlew :squaremap-fabric:build
+
+      - name: Create Release with JAR
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: "squaremap-plus ${{ github.event.inputs.tag || github.ref_name }}"
+          generate_release_notes: true
+          files: fabric/build/libs/squaremap-fabric-*.jar
