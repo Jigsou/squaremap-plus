@@ -4,6 +4,7 @@ import { S } from "./Squaremap.js";
 const DAY_NIGHT_KEY = "squaremap_day_night_tint";
 const OFFSCREEN_KEY = "squaremap_offscreen_indicators";
 const ADMIN_COLLAPSED_KEY = "squaremap_admin_collapsed";
+const PING_COOLDOWN_MS = 3000;
 
 function getAdminPassword() {
     return S.sidebar?.features?.adminPassword || "";
@@ -18,11 +19,13 @@ class MapUpgrades {
         this.dayNightEnabled = localStorage.getItem(DAY_NIGHT_KEY) !== "false";
         this.offscreenEnabled = localStorage.getItem(OFFSCREEN_KEY) !== "false";
         this.allowPings = true;
+        this.lastPingAt = 0;
         this.zones = [];
         this.zoneLayerGroup = L.layerGroup().addTo(S.map);
         this.drawLayerGroup = L.layerGroup().addTo(S.map);
         this.pingLayerGroup = L.layerGroup().addTo(S.map);
         this.pingMarkers = new Map();
+        this.offscreenPills = new Map();
         this.drawingZone = false;
         this.editingZoneId = null;
         this.drawPoints = [];
@@ -94,42 +97,55 @@ class MapUpgrades {
             if (!menu || !this.allowPings || !this.lastContextCoords) {
                 return;
             }
-            if (menu.querySelector(".mc-ctx-ping")) {
-                return;
-            }
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "mc-ctx-item mc-ctx-ping";
-            btn.textContent = "● Ping here";
-            btn.addEventListener("click", async () => {
-                const coords = this.lastContextCoords;
-                menu.style.display = "none";
-                if (!coords) {
-                    return;
-                }
-                try {
-                    const res = await fetch("api/pings", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                            world: coords.world,
-                            x: coords.x,
-                            z: coords.z,
-                            color: "#ff5555",
-                        }),
-                    });
-                    if (res.ok) {
-                        void this.pollPings();
+            let btn = menu.querySelector(".mc-ctx-ping");
+            if (!btn) {
+                btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "mc-ctx-item mc-ctx-ping";
+                btn.addEventListener("click", async () => {
+                    const remaining = PING_COOLDOWN_MS - (Date.now() - this.lastPingAt);
+                    if (remaining > 0) {
+                        btn.textContent = `● Ping here (${Math.ceil(remaining / 1000)}s)`;
+                        return;
                     }
-                } catch {
-                    // ignore
-                }
-            });
-            menu.insertBefore(btn, menu.firstChild);
+                    const coords = this.lastContextCoords;
+                    menu.style.display = "none";
+                    if (!coords) {
+                        return;
+                    }
+                    this.lastPingAt = Date.now();
+                    try {
+                        const res = await fetch("api/pings", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                world: coords.world,
+                                x: coords.x,
+                                z: coords.z,
+                                color: "#ff5555",
+                            }),
+                        });
+                        if (res.ok) {
+                            void this.pollPings();
+                        }
+                    } catch {
+                        // ignore
+                    }
+                });
+                menu.insertBefore(btn, menu.firstChild);
+            }
+            const remaining = PING_COOLDOWN_MS - (Date.now() - this.lastPingAt);
+            if (remaining > 0) {
+                btn.textContent = `● Ping here (${Math.ceil(remaining / 1000)}s)`;
+                btn.disabled = true;
+            } else {
+                btn.textContent = "● Ping here";
+                btn.disabled = false;
+            }
         };
 
         const menuObs = new MutationObserver(injectPingOption);
-        menuObs.observe(document.body, { childList: true, subtree: true });
+        menuObs.observe(document.body, { childList: true, subtree: true, attributes: true });
 
         // Mobile double-tap opens the context menu instead of zooming
         const mapEl = document.getElementById("map");
@@ -238,6 +254,10 @@ class MapUpgrades {
         if (this.updateChatAdminBar) {
             this.updateChatAdminBar();
         }
+        const zoneListEl = document.getElementById("mc-admin-zone-list");
+        if (zoneListEl && zoneListEl.childElementCount === 0 && this.zones.length > 0) {
+            this.renderAdminZoneList();
+        }
         if (this.tickCounter % 4 === 0) {
             void this.pollPings();
         }
@@ -247,14 +267,21 @@ class MapUpgrades {
     }
 
     /* ========================
-     * 1. Off-Screen Indicators (frameless head + small name + minimal arrow)
+     * 1. Off-Screen Indicators (reused DOM nodes — zero flicker)
      * ======================== */
+    clearOffscreenPills() {
+        for (const entry of this.offscreenPills.values()) {
+            entry.btn.remove();
+        }
+        this.offscreenPills.clear();
+    }
+
     updateOffscreenIndicators() {
         if (!this.offscreenContainer) {
             return;
         }
         if (!this.offscreenEnabled || !S.worldList.curWorld || !S.playerList) {
-            this.offscreenContainer.innerHTML = "";
+            this.clearOffscreenPills();
             return;
         }
         const curWorld = S.worldList.curWorld.name;
@@ -263,7 +290,7 @@ class MapUpgrades {
         const padY = 42;
         const cx = size.x / 2;
         const cy = size.y / 2;
-        const items = [];
+        const activeUuids = new Set();
 
         for (const player of S.playerList.players.values()) {
             if (player.world !== curWorld || player.marker == null || player.position == null) {
@@ -282,49 +309,63 @@ class MapUpgrades {
                 dx !== 0 ? Math.abs(maxX / dx) : Infinity,
                 dy !== 0 ? Math.abs(maxY / dy) : Infinity,
             );
-            const ex = Math.min(size.x - padX, Math.max(padX, cx + dx * scale));
-            const ey = Math.min(size.y - padY, Math.max(padY, cy + dy * scale));
+            const ex = Math.round(Math.min(size.x - padX, Math.max(padX, cx + dx * scale)));
+            const ey = Math.round(Math.min(size.y - padY, Math.max(padY, cy + dy * scale)));
             const deg = Math.round((angle * 180) / Math.PI);
-            items.push({ player, ex, ey, deg });
+
+            activeUuids.add(player.uuid);
+            let entry = this.offscreenPills.get(player.uuid);
+            if (!entry) {
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "mc-offscreen-pill";
+
+                const ring = document.createElement("span");
+                ring.className = "mc-offscreen-arrow-ring";
+                const arrow = document.createElement("span");
+                arrow.className = "mc-offscreen-arrow";
+                ring.appendChild(arrow);
+
+                const img = document.createElement("img");
+                img.className = "mc-offscreen-head";
+                img.alt = "";
+                img.src = player.getHeadUrl();
+                img.onerror = () => {
+                    img.onerror = null;
+                    img.src = player.getFallbackHeadUrl();
+                };
+
+                const name = document.createElement("span");
+                name.className = "mc-offscreen-name";
+                name.textContent = player.name;
+
+                btn.appendChild(ring);
+                btn.appendChild(img);
+                btn.appendChild(name);
+                btn.onclick = (ev) => {
+                    ev.stopPropagation();
+                    S.playerList.showPlayer(player.uuid);
+                };
+
+                this.offscreenContainer.appendChild(btn);
+                entry = { btn, ring, name };
+                this.offscreenPills.set(player.uuid, entry);
+            }
+
+            entry.btn.style.left = `${ex}px`;
+            entry.btn.style.top = `${ey}px`;
+            entry.btn.title = `${player.name} — click to center`;
+            entry.ring.style.transform = `rotate(${deg}deg)`;
+            if (entry.name.textContent !== player.name) {
+                entry.name.textContent = player.name;
+            }
         }
 
-        this.offscreenContainer.innerHTML = "";
-        for (const item of items) {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "mc-offscreen-pill";
-            btn.style.left = `${Math.round(item.ex)}px`;
-            btn.style.top = `${Math.round(item.ey)}px`;
-            btn.title = `${item.player.name} — click to center`;
-
-            const ring = document.createElement("span");
-            ring.className = "mc-offscreen-arrow-ring";
-            ring.style.transform = `rotate(${item.deg}deg)`;
-            const arrow = document.createElement("span");
-            arrow.className = "mc-offscreen-arrow";
-            ring.appendChild(arrow);
-
-            const img = document.createElement("img");
-            img.className = "mc-offscreen-head";
-            img.alt = "";
-            img.src = item.player.getHeadUrl();
-            img.onerror = () => {
-                img.onerror = null;
-                img.src = item.player.getFallbackHeadUrl();
-            };
-
-            const name = document.createElement("span");
-            name.className = "mc-offscreen-name";
-            name.textContent = item.player.name;
-
-            btn.appendChild(ring);
-            btn.appendChild(img);
-            btn.appendChild(name);
-            btn.onclick = (ev) => {
-                ev.stopPropagation();
-                S.playerList.showPlayer(item.player.uuid);
-            };
-            this.offscreenContainer.appendChild(btn);
+        for (const [uuid, entry] of this.offscreenPills.entries()) {
+            if (!activeUuids.has(uuid)) {
+                entry.btn.remove();
+                this.offscreenPills.delete(uuid);
+            }
         }
     }
 
@@ -432,7 +473,7 @@ class MapUpgrades {
     }
 
     /* ========================
-     * 4. Admin Zones / Territories (live preview + undo + edit)
+     * 4. Admin Zones / Territories (legacy ID normalization + live preview + undo + edit)
      * ======================== */
     async loadZones() {
         try {
@@ -441,7 +482,11 @@ class MapUpgrades {
                 return;
             }
             const data = await res.json();
-            this.zones = Array.isArray(data) ? data : [];
+            const raw = Array.isArray(data) ? data : [];
+            this.zones = raw.map((z, idx) => ({
+                ...z,
+                id: z.id || `zone-${idx}-${(z.name || "z").replace(/\W+/g, "")}`,
+            }));
             this.renderZones();
             this.renderAdminZoneList();
         } catch {
@@ -551,7 +596,7 @@ class MapUpgrades {
     }
 
     /* ========================
-     * 5. Settings & Simplified Collapsible Admin UI
+     * 5. Settings & Simplified Collapsible Admin UI (collapsed by default)
      * ======================== */
     initSettingsObserver() {
         const tryInject = () => {
@@ -590,13 +635,13 @@ class MapUpgrades {
                 return;
             }
 
-            // Add collapse toggle to Admin fieldset legend
+            // Collapse Admin panel by default unless explicitly expanded
             const fs = editor.closest("fieldset");
             if (fs && !fs.querySelector(".mc-admin-collapse-btn")) {
                 const legend = fs.querySelector("legend");
                 const body = fs.querySelector(".mc-tool-body");
                 if (legend && body) {
-                    const collapsed = localStorage.getItem(ADMIN_COLLAPSED_KEY) === "true";
+                    const collapsed = localStorage.getItem(ADMIN_COLLAPSED_KEY) !== "false";
                     body.style.display = collapsed ? "none" : "";
                     const btn = document.createElement("button");
                     btn.type = "button";
@@ -719,6 +764,7 @@ class MapUpgrades {
                 }
             };
 
+            this.renderAdminZoneList();
             void this.loadZones();
         };
 
