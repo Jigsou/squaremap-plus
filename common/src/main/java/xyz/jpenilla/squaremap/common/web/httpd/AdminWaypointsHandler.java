@@ -104,8 +104,9 @@ public final class AdminWaypointsHandler {
     private void handleGetSettings(final HttpServerExchange exchange) {
         exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, "application/json; charset=utf-8");
         exchange.getResponseHeaders().put(Headers.CACHE_CONTROL, "no-cache, no-store, must-revalidate");
+        final boolean isDefault = this.readPassword().equals(DEFAULT_PASSWORD);
         exchange.setStatusCode(200);
-        exchange.getResponseSender().send("{\"hideSneaking\":" + hideSneaking + "}");
+        exchange.getResponseSender().send("{\"hideSneaking\":" + hideSneaking + ",\"isDefault\":" + isDefault + "}");
     }
 
     private void handleSaveSettings(final HttpServerExchange exchange) {

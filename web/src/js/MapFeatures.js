@@ -5,57 +5,60 @@ import { fetchJSON } from "./util/fetch.ts";
 const GRID_STORAGE_KEY = "squaremap_chunk_grid";
 const WAYPOINTS_VISIBLE_KEY = "squaremap_waypoints_visible";
 
-// Crisp pixel-art SVG icons (12x12 grid, Minecraft aesthetic, no emojis)
+const KEY_ICON_SVG =
+    '<svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" shape-rendering="crispEdges"><path d="M5 3a3.5 3.5 0 1 0 3.2 4.9H11v2h2V7.9h1V6.1H8.2A3.5 3.5 0 0 0 5 3zm0 2a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg>';
+
+// Crisp 16x16 Minecraft-styled SVG waypoint icons (no emojis)
 const WAYPOINT_ICONS = [
     {
         id: "star",
         label: "Star",
-        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M5 1h2v3h3v2H8v1h1v3H7V8H5v2H3V7h1V6H2V4h3z"/></svg>',
+        svg: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5l1.9 4.1 4.6.5-3.4 3.1.9 4.5L8 11.4 4 13.7l.9-4.5-3.4-3.1 4.6-.5z"/></svg>',
     },
     {
         id: "base",
         label: "Base",
-        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M5 1h2v1h1v1h1v1h1v1h1v1H9v5H7V8H5v3H3V6H1V5h1V4h1V3h1V2h1z"/></svg>',
+        svg: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 2L1.5 7.5H3.5V14H6.5V10H9.5V14H12.5V7.5H14.5L8 2z"/></svg>',
     },
     {
         id: "portal",
         label: "Portal",
-        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M2 1h8v10H2V1zm2 2v6h4V3H4z"/></svg>',
+        svg: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 1.5h10v13H3v-13zm2.5 2.5v8h5V4h-5z"/></svg>',
     },
     {
         id: "farm",
         label: "Farm",
-        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M5 1h2v3H5V1zM2 4h3v2H2V4zm5 0h3v2H7V4zM5 6h2v5H5V6z"/></svg>',
+        svg: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M7 2h2v3H7V2zM3.5 5.5H7v2.5H3.5V5.5zm5.5 0h3.5v2.5H9V5.5zM7 8.5h2V14H7V8.5z"/></svg>',
     },
     {
         id: "fortress",
         label: "Fortress",
-        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M1 2h2v2h2V2h2v2h2V2h2v9H7V8H5v3H1V2z"/></svg>',
+        svg: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 2h2.5v2.5H6.8V2h2.4v2.5h2.3V2H14v12H9.5v-3.5h-3V14H2V2z"/></svg>',
     },
     {
         id: "sword",
         label: "Combat",
-        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M9 1h2v2h-1v1H9v1H8v1H7v1H6v1h1v1H6v1H5V9H4v1H3v1H1V9h1V8h1V7H2V6h1V5h1v1h1V5h1V4h1V3h1V2h1V1z"/></svg>',
+        svg: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M12.5 2H14v1.5L8.2 9.3l1.6 1.6-1.1 1.1-1.6-1.6-2 2L4 11.3l2-2-1.6-1.6 1.1-1.1 1.6 1.6L12.5 2z"/></svg>',
     },
     {
         id: "chest",
         label: "Storage",
-        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M1 3h10v7H1V3zm1 1v2h3V5h2v1h3V4H2zm0 3v2h8V7H7v1H5V7H2z"/></svg>',
+        svg: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 4h12v9H2V4zm1.5 1.5v2.5h3.2V7h2.6v1h3.2V5.5h-9zm0 4v2h9v-2H9.3v1H6.7v-1H3.5z"/></svg>',
     },
     {
         id: "spawn",
         label: "Spawn",
-        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M5 1h2v2h2v2h2v2H9v2H7v2H5V9H3V7H1V5h2V3h2V1zm0 4v2h2V5H5z"/></svg>',
+        svg: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5L9.8 6.2 14.5 8 9.8 9.8 8 14.5 6.2 9.8 1.5 8 6.2 6.2 8 1.5zm0 4.8a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4z"/></svg>',
     },
     {
         id: "diamond",
         label: "Mine / Shop",
-        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M4 2h4v1h1v1h1v2H9v1H8v1H7v1H5V8H4V7H3V6H2V4h1V3h1V2z"/></svg>',
+        svg: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M5 2.5h6L14.5 6.5 8 14 1.5 6.5 5 2.5z"/></svg>',
     },
     {
         id: "pin",
         label: "Marker",
-        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M4 1h4v1h1v4H8v1H7v2H6v2H5V9H4V7H3V6H2V2h1V1h1zm1 2v2h2V3H5z"/></svg>',
+        svg: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5c0 3.2 4.5 8.5 4.5 8.5s4.5-5.3 4.5-8.5A4.5 4.5 0 0 0 8 1.5zm0 2.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4z"/></svg>',
     },
 ];
 
@@ -182,6 +185,13 @@ class MapFeatures {
                     const t = formatChatTime(m.time);
                     if (m.type === "join" || m.type === "leave") {
                         return `<div class="mc-chat-line mc-chat-sys"><span class="mc-chat-time">${t}</span> ${escapeHtml(m.sender)} ${escapeHtml(m.message)}</div>`;
+                    }
+                    if (m.type === "death") {
+                        return `<div class="mc-chat-line mc-chat-death"><span class="mc-chat-time">${t}</span> ${escapeHtml(m.message)}</div>`;
+                    }
+                    if (m.type === "server") {
+                        const prefix = m.sender ? `[${escapeHtml(m.sender)}] ` : "";
+                        return `<div class="mc-chat-line mc-chat-server"><span class="mc-chat-time">${t}</span> <strong>${prefix}</strong>${escapeHtml(m.message)}</div>`;
                     }
                     return `<div class="mc-chat-line"><span class="mc-chat-time">${t}</span> <strong>&lt;${escapeHtml(m.sender)}&gt;</strong> ${escapeHtml(m.message)}</div>`;
                 })
@@ -424,7 +434,18 @@ class MapFeatures {
 
         const authStatus = document.createElement("div");
         authStatus.className = "mc-shortcuts-hint";
-        authStatus.textContent = "Default: changeme";
+        authStatus.style.display = "none";
+
+        // Check if password is still default ("changeme")
+        void fetch("api/admin/settings", { cache: "no-store" })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((cfg) => {
+                if (cfg && cfg.isDefault) {
+                    authStatus.textContent = "Default: changeme";
+                    authStatus.style.display = "block";
+                }
+            })
+            .catch(() => {});
 
         unlockBtn.addEventListener("click", async () => {
             const pwd = passInput.value;
@@ -444,18 +465,21 @@ class MapFeatures {
                     if (typeof data.hideSneaking === "boolean" && this.hideSneakingCb) {
                         this.hideSneakingCb.checked = data.hideSneaking;
                     }
-                    if (data.isDefault && this.pwdChangeHint) {
-                        this.pwdChangeHint.textContent = "First login: set a new admin password below!";
+                    if (data.isDefault && this.pwdBox && this.pwdChangeHint) {
+                        this.pwdBox.style.display = "flex";
+                        this.pwdChangeHint.textContent = "First login: set a new admin password";
                         this.pwdChangeHint.style.color = "#ffaa00";
                     }
                     this.renderAdminList();
                 } else {
                     authStatus.textContent = "Invalid password";
                     authStatus.style.color = "#ff5555";
+                    authStatus.style.display = "block";
                 }
             } catch {
                 authStatus.textContent = "Connection error";
                 authStatus.style.color = "#ff5555";
+                authStatus.style.display = "block";
             }
             unlockBtn.textContent = "Unlock";
         });
@@ -470,17 +494,15 @@ class MapFeatures {
         this.adminEditorBox.className = "mc-admin-editor";
         this.adminEditorBox.style.display = "none";
 
-        // Server option: Hide sneaking players
+        // Admin topbar: Hide sneaking toggle + small key icon to toggle Change Password
+        const topbar = document.createElement("div");
+        topbar.className = "mc-admin-topbar";
+
         const sneakLabel = document.createElement("label");
-        sneakLabel.style.display = "flex";
-        sneakLabel.style.alignItems = "center";
-        sneakLabel.style.gap = "8px";
-        sneakLabel.style.fontSize = "12px";
-        sneakLabel.style.cursor = "pointer";
+        sneakLabel.className = "mc-admin-check";
         this.hideSneakingCb = document.createElement("input");
         this.hideSneakingCb.type = "checkbox";
         this.hideSneakingCb.checked = true;
-        this.hideSneakingCb.style.accentColor = "#55aa55";
         this.hideSneakingCb.addEventListener("change", async () => {
             try {
                 const res = await fetch("api/admin/settings", {
@@ -503,9 +525,27 @@ class MapFeatures {
             }
         });
         sneakLabel.appendChild(this.hideSneakingCb);
-        sneakLabel.appendChild(document.createTextNode("Hide sneaking players"));
+        sneakLabel.appendChild(document.createTextNode("Hide sneaking"));
 
-        // Change password row
+        const keyBtn = document.createElement("button");
+        keyBtn.type = "button";
+        keyBtn.className = "mc-icon-btn";
+        keyBtn.title = "Change admin password";
+        keyBtn.innerHTML = KEY_ICON_SVG;
+        keyBtn.addEventListener("click", () => {
+            const visible = this.pwdBox.style.display === "flex";
+            this.pwdBox.style.display = visible ? "none" : "flex";
+            keyBtn.classList.toggle("active", !visible);
+        });
+
+        topbar.appendChild(sneakLabel);
+        topbar.appendChild(keyBtn);
+
+        // Collapsible Change Password box
+        this.pwdBox = document.createElement("div");
+        this.pwdBox.className = "mc-admin-pwd-box";
+        this.pwdBox.style.display = "none";
+
         const pwdRow = document.createElement("div");
         pwdRow.className = "mc-input-row";
         const newPwdInput = document.createElement("input");
@@ -535,8 +575,12 @@ class MapFeatures {
                 if (res.ok) {
                     this.adminPassword = newPwd;
                     newPwdInput.value = "";
-                    this.pwdChangeHint.textContent = "Admin password updated!";
+                    this.pwdChangeHint.textContent = "Password updated!";
                     this.pwdChangeHint.style.color = "#55ff55";
+                    setTimeout(() => {
+                        this.pwdBox.style.display = "none";
+                        keyBtn.classList.remove("active");
+                    }, 1200);
                 } else {
                     this.pwdChangeHint.textContent = "Failed to update password";
                     this.pwdChangeHint.style.color = "#ff5555";
@@ -548,6 +592,8 @@ class MapFeatures {
         });
         pwdRow.appendChild(newPwdInput);
         pwdRow.appendChild(savePwdBtn);
+        this.pwdBox.appendChild(pwdRow);
+        this.pwdBox.appendChild(this.pwdChangeHint);
 
         this.wpInputName = document.createElement("input");
         this.wpInputName.type = "text";
@@ -612,9 +658,8 @@ class MapFeatures {
         this.adminList = document.createElement("div");
         this.adminList.className = "mc-admin-list";
 
-        this.adminEditorBox.appendChild(sneakLabel);
-        this.adminEditorBox.appendChild(pwdRow);
-        this.adminEditorBox.appendChild(this.pwdChangeHint);
+        this.adminEditorBox.appendChild(topbar);
+        this.adminEditorBox.appendChild(this.pwdBox);
         this.adminEditorBox.appendChild(this.wpInputName);
         this.adminEditorBox.appendChild(coordRow);
         this.adminEditorBox.appendChild(styleRow);

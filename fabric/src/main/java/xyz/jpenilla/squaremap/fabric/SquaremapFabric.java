@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import org.checkerframework.checker.nullness.qual.NonNull;
@@ -90,6 +91,29 @@ public final class SquaremapFabric implements SquaremapPlatform {
 
         ServerMessageEvents.CHAT_MESSAGE.register((message, sender, params) -> {
             this.chatLogPublisher.addMessage(sender.getScoreboardName(), message.signedContent(), "chat");
+        });
+        ServerMessageEvents.COMMAND_MESSAGE.register((message, source, params) -> {
+            this.chatLogPublisher.addMessage(source.getTextName(), message.signedContent(), "server");
+        });
+        ServerMessageEvents.GAME_MESSAGE.register((server, message, overlay) -> {
+            if (overlay) {
+                return;
+            }
+            final String text = message.getString().trim();
+            if (text.isEmpty()) {
+                return;
+            }
+            if (message.getContents() instanceof TranslatableContents tc) {
+                final String key = tc.getKey();
+                if (key.startsWith("death.")) {
+                    this.chatLogPublisher.addMessage("", text, "death");
+                    return;
+                }
+                if (key.startsWith("multiplayer.player.joined") || key.startsWith("multiplayer.player.left")) {
+                    return;
+                }
+            }
+            this.chatLogPublisher.addMessage("Server", text, "server");
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             this.chatLogPublisher.addMessage(handler.player.getScoreboardName(), "joined the game", "join");
