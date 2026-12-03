@@ -35,7 +35,7 @@ class MapUpgrades {
         this.tickCounter = 0;
 
         this.initOffscreenContainer();
-        this.initContextMenuPingAndMobileDoubleTap();
+        this.initMobileDoubleTap();
         this.initSettingsObserver();
         this.initAdminObserver();
         this.initChatBroadcastBar();
@@ -113,6 +113,58 @@ class MapUpgrades {
         });
     }
 
+    injectPingOptionIntoContextMenu() {
+        const menu = document.getElementById("mc-context-menu");
+        if (!menu || !this.allowPings || !this.lastContextCoords) {
+            return;
+        }
+        let btn = menu.querySelector(".mc-ctx-ping");
+        if (!btn) {
+            btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "mc-ctx-item mc-ctx-ping";
+            btn.addEventListener("click", async () => {
+                const remaining = PING_COOLDOWN_MS - (Date.now() - this.lastPingAt);
+                if (remaining > 0) {
+                    btn.textContent = `● Ping here (${Math.ceil(remaining / 1000)}s)`;
+                    return;
+                }
+                const coords = this.lastContextCoords;
+                menu.style.display = "none";
+                if (!coords) {
+                    return;
+                }
+                this.lastPingAt = Date.now();
+                try {
+                    const res = await fetch("api/pings", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            world: coords.world,
+                            x: coords.x,
+                            z: coords.z,
+                            color: "#ff5555",
+                        }),
+                    });
+                    if (res.ok) {
+                        void this.pollPings();
+                    }
+                } catch {
+                    // ignore
+                }
+            });
+            menu.insertBefore(btn, menu.firstChild);
+        }
+        const remaining = PING_COOLDOWN_MS - (Date.now() - this.lastPingAt);
+        if (remaining > 0) {
+            btn.textContent = `● Ping here (${Math.ceil(remaining / 1000)}s)`;
+            btn.disabled = true;
+        } else {
+            btn.textContent = "● Ping here";
+            btn.disabled = false;
+        }
+    }
+
     initMapListeners() {
         S.map.on("move zoom", () => {
             this.updateOffscreenIndicators();
@@ -139,6 +191,7 @@ class MapUpgrades {
                     x: Math.round(pt.x),
                     z: Math.round(pt.y),
                 };
+                queueMicrotask(() => this.injectPingOptionIntoContextMenu());
             }
         });
         document.addEventListener("keydown", (e) => {
@@ -148,105 +201,52 @@ class MapUpgrades {
         });
     }
 
-    initContextMenuPingAndMobileDoubleTap() {
-        const injectPingOption = () => {
-            const menu = document.getElementById("mc-context-menu");
-            if (!menu || !this.allowPings || !this.lastContextCoords) {
-                return;
-            }
-            let btn = menu.querySelector(".mc-ctx-ping");
-            if (!btn) {
-                btn = document.createElement("button");
-                btn.type = "button";
-                btn.className = "mc-ctx-item mc-ctx-ping";
-                btn.addEventListener("click", async () => {
-                    const remaining = PING_COOLDOWN_MS - (Date.now() - this.lastPingAt);
-                    if (remaining > 0) {
-                        btn.textContent = `● Ping here (${Math.ceil(remaining / 1000)}s)`;
-                        return;
-                    }
-                    const coords = this.lastContextCoords;
-                    menu.style.display = "none";
-                    if (!coords) {
-                        return;
-                    }
-                    this.lastPingAt = Date.now();
-                    try {
-                        const res = await fetch("api/pings", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                                world: coords.world,
-                                x: coords.x,
-                                z: coords.z,
-                                color: "#ff5555",
-                            }),
-                        });
-                        if (res.ok) {
-                            void this.pollPings();
-                        }
-                    } catch {
-                        // ignore
-                    }
-                });
-                menu.insertBefore(btn, menu.firstChild);
-            }
-            const remaining = PING_COOLDOWN_MS - (Date.now() - this.lastPingAt);
-            if (remaining > 0) {
-                btn.textContent = `● Ping here (${Math.ceil(remaining / 1000)}s)`;
-                btn.disabled = true;
-            } else {
-                btn.textContent = "● Ping here";
-                btn.disabled = false;
-            }
-        };
-
-        const menuObs = new MutationObserver(injectPingOption);
-        menuObs.observe(document.body, { childList: true, subtree: true, attributes: true });
-
+    initMobileDoubleTap() {
         // Mobile double-tap opens the context menu instead of zooming
         const mapEl = document.getElementById("map");
-        if (mapEl) {
-            let lastTapTime = 0;
-            let lastTapX = 0;
-            let lastTapY = 0;
-            mapEl.addEventListener(
-                "touchend",
-                (e) => {
-                    if (e.changedTouches.length !== 1) {
-                        return;
-                    }
-                    const touch = e.changedTouches[0];
-                    const now = Date.now();
-                    const dt = now - lastTapTime;
-                    const dist = Math.hypot(touch.clientX - lastTapX, touch.clientY - lastTapY);
-                    if (dt > 0 && dt < 320 && dist < 35) {
-                        e.preventDefault();
-                        lastTapTime = 0;
-                        const rect = mapEl.getBoundingClientRect();
-                        const containerPoint = L.point(touch.clientX - rect.left, touch.clientY - rect.top);
-                        const latlng = S.map.containerPointToLatLng(containerPoint);
-                        S.map.fire("contextmenu", {
-                            latlng,
-                            containerPoint,
-                            originalEvent: {
-                                preventDefault() {},
-                                clientX: touch.clientX,
-                                clientY: touch.clientY,
-                            },
-                        });
-                    } else {
-                        lastTapTime = now;
-                        lastTapX = touch.clientX;
-                        lastTapY = touch.clientY;
-                    }
-                },
-                { passive: false },
-            );
+        if (!mapEl) {
+            return;
         }
+        let lastTapTime = 0;
+        let lastTapX = 0;
+        let lastTapY = 0;
+        mapEl.addEventListener(
+            "touchend",
+            (e) => {
+                if (e.changedTouches.length !== 1) {
+                    return;
+                }
+                const touch = e.changedTouches[0];
+                const now = Date.now();
+                const dt = now - lastTapTime;
+                const dist = Math.hypot(touch.clientX - lastTapX, touch.clientY - lastTapY);
+                if (dt > 0 && dt < 320 && dist < 35) {
+                    e.preventDefault();
+                    lastTapTime = 0;
+                    const rect = mapEl.getBoundingClientRect();
+                    const containerPoint = L.point(touch.clientX - rect.left, touch.clientY - rect.top);
+                    const latlng = S.map.containerPointToLatLng(containerPoint);
+                    S.map.fire("contextmenu", {
+                        latlng,
+                        containerPoint,
+                        originalEvent: {
+                            preventDefault() {},
+                            clientX: touch.clientX,
+                            clientY: touch.clientY,
+                        },
+                    });
+                } else {
+                    lastTapTime = now;
+                    lastTapX = touch.clientX;
+                    lastTapY = touch.clientY;
+                }
+            },
+            { passive: false },
+        );
     }
 
     initChatBroadcastBar() {
+        let obs = null;
         const tryInject = () => {
             const chatBox = document.getElementById("mc-chat-box");
             if (!chatBox) {
@@ -290,8 +290,12 @@ class MapUpgrades {
                 };
             }
             bar.style.display = isAdminLoggedIn() ? "flex" : "none";
+            if (obs) {
+                obs.disconnect();
+                obs = null;
+            }
         };
-        const obs = new MutationObserver(tryInject);
+        obs = new MutationObserver(tryInject);
         obs.observe(document.body, { childList: true, subtree: true });
         this.updateChatAdminBar = tryInject;
         tryInject();
@@ -656,36 +660,44 @@ class MapUpgrades {
      * 5. Settings & Simplified Collapsible Admin UI (collapsed by default)
      * ======================== */
     initSettingsObserver() {
+        let obs = null;
         const tryInject = () => {
             const container = document.getElementById("settings-content");
-            if (!container || document.getElementById("mc-day-night-toggle")) {
+            if (!container) {
                 return;
             }
-            const dnLabel = document.createElement("label");
-            dnLabel.innerHTML = `<input type="checkbox" id="mc-day-night-toggle" ${this.dayNightEnabled ? "checked" : ""}> Day/Night visual tint`;
-            dnLabel.querySelector("input").onchange = (e) => {
-                this.dayNightEnabled = e.target.checked;
-                localStorage.setItem(DAY_NIGHT_KEY, String(this.dayNightEnabled));
-                void this.updateDayNightTint();
-            };
+            if (!document.getElementById("mc-day-night-toggle")) {
+                const dnLabel = document.createElement("label");
+                dnLabel.innerHTML = `<input type="checkbox" id="mc-day-night-toggle" ${this.dayNightEnabled ? "checked" : ""}> Day/Night visual tint`;
+                dnLabel.querySelector("input").onchange = (e) => {
+                    this.dayNightEnabled = e.target.checked;
+                    localStorage.setItem(DAY_NIGHT_KEY, String(this.dayNightEnabled));
+                    void this.updateDayNightTint();
+                };
 
-            const osLabel = document.createElement("label");
-            osLabel.innerHTML = `<input type="checkbox" id="mc-offscreen-toggle" ${this.offscreenEnabled ? "checked" : ""}> Off-screen player arrows`;
-            osLabel.querySelector("input").onchange = (e) => {
-                this.offscreenEnabled = e.target.checked;
-                localStorage.setItem(OFFSCREEN_KEY, String(this.offscreenEnabled));
-                this.updateOffscreenIndicators();
-            };
+                const osLabel = document.createElement("label");
+                osLabel.innerHTML = `<input type="checkbox" id="mc-offscreen-toggle" ${this.offscreenEnabled ? "checked" : ""}> Off-screen player arrows`;
+                osLabel.querySelector("input").onchange = (e) => {
+                    this.offscreenEnabled = e.target.checked;
+                    localStorage.setItem(OFFSCREEN_KEY, String(this.offscreenEnabled));
+                    this.updateOffscreenIndicators();
+                };
 
-            container.appendChild(dnLabel);
-            container.appendChild(osLabel);
+                container.appendChild(dnLabel);
+                container.appendChild(osLabel);
+            }
+            if (obs) {
+                obs.disconnect();
+                obs = null;
+            }
         };
-        const obs = new MutationObserver(tryInject);
+        obs = new MutationObserver(tryInject);
         obs.observe(document.body, { childList: true, subtree: true });
         tryInject();
     }
 
     initAdminObserver() {
+        let obs = null;
         const tryInject = () => {
             const editor = document.querySelector(".mc-admin-editor");
             if (!editor) {
@@ -716,116 +728,119 @@ class MapUpgrades {
                 }
             }
 
-            if (document.getElementById("mc-admin-upgrades")) {
-                return;
-            }
+            if (!document.getElementById("mc-admin-upgrades")) {
+                const wrap = document.createElement("div");
+                wrap.id = "mc-admin-upgrades";
+                wrap.className = "mc-admin-upgrades";
+                wrap.innerHTML = `
+                    <label class="mc-admin-check">
+                        <input type="checkbox" id="mc-admin-allow-pings" ${this.allowPings ? "checked" : ""}>
+                        <span>Allow Map Pings</span>
+                    </label>
+                    <div class="mc-admin-subhead">Zones</div>
+                    <div class="mc-input-row">
+                        <input type="text" id="mc-zone-name-input" class="mc-input" placeholder="Zone name...">
+                        <input type="color" id="mc-zone-color-input" class="mc-color-input" value="#55aa55">
+                    </div>
+                    <div class="mc-btn-row">
+                        <button type="button" id="mc-zone-draw-btn" class="mc-btn">Draw</button>
+                        <button type="button" id="mc-zone-undo-btn" class="mc-btn mc-btn-compact" title="Undo last point">↩</button>
+                        <button type="button" id="mc-zone-finish-btn" class="mc-btn active">Save</button>
+                    </div>
+                    <div id="mc-admin-zone-list" class="mc-admin-list"></div>
+                `;
+                editor.appendChild(wrap);
 
-            const wrap = document.createElement("div");
-            wrap.id = "mc-admin-upgrades";
-            wrap.className = "mc-admin-upgrades";
-            wrap.innerHTML = `
-                <label class="mc-admin-check">
-                    <input type="checkbox" id="mc-admin-allow-pings" ${this.allowPings ? "checked" : ""}>
-                    <span>Allow Map Pings</span>
-                </label>
-                <div class="mc-admin-subhead">Zones</div>
-                <div class="mc-input-row">
-                    <input type="text" id="mc-zone-name-input" class="mc-input" placeholder="Zone name...">
-                    <input type="color" id="mc-zone-color-input" class="mc-color-input" value="#55aa55">
-                </div>
-                <div class="mc-btn-row">
-                    <button type="button" id="mc-zone-draw-btn" class="mc-btn">Draw</button>
-                    <button type="button" id="mc-zone-undo-btn" class="mc-btn mc-btn-compact" title="Undo last point">↩</button>
-                    <button type="button" id="mc-zone-finish-btn" class="mc-btn active">Save</button>
-                </div>
-                <div id="mc-admin-zone-list" class="mc-admin-list"></div>
-            `;
-            editor.appendChild(wrap);
-
-            wrap.querySelector("#mc-admin-allow-pings").onchange = async (e) => {
-                const allowPings = e.target.checked;
-                const res = await fetch("api/admin/settings", {
-                    method: "POST",
-                    headers: {
-                        "Content-Type": "application/json",
-                        "X-Admin-Password": getAdminPassword(),
-                    },
-                    body: JSON.stringify({ allowPings }),
-                });
-                if (res.ok) {
-                    this.allowPings = allowPings;
-                    void this.pollPings();
-                } else {
-                    e.target.checked = this.allowPings;
-                }
-            };
-
-            const drawBtn = wrap.querySelector("#mc-zone-draw-btn");
-            drawBtn.onclick = () => {
-                if (this.drawingZone) {
-                    this.cancelZoneDrawing();
-                } else {
-                    this.drawingZone = true;
-                    if (!this.editingZoneId) {
-                        this.drawPoints = [];
+                wrap.querySelector("#mc-admin-allow-pings").onchange = async (e) => {
+                    const allowPings = e.target.checked;
+                    const res = await fetch("api/admin/settings", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-Admin-Password": getAdminPassword(),
+                        },
+                        body: JSON.stringify({ allowPings }),
+                    });
+                    if (res.ok) {
+                        this.allowPings = allowPings;
+                        void this.pollPings();
+                    } else {
+                        e.target.checked = this.allowPings;
                     }
-                    drawBtn.classList.add("active");
-                    this.renderDrawPreview();
-                }
-            };
+                };
 
-            wrap.querySelector("#mc-zone-undo-btn").onclick = () => {
-                if (this.drawPoints.length > 0) {
-                    this.drawPoints.pop();
-                    this.renderDrawPreview();
-                }
-            };
-
-            wrap.querySelector("#mc-zone-finish-btn").onclick = async () => {
-                if (!S.worldList.curWorld) {
-                    return;
-                }
-                const nameInput = wrap.querySelector("#mc-zone-name-input");
-                const colorInput = wrap.querySelector("#mc-zone-color-input");
-                const name = nameInput.value.trim() || "Zone";
-                const color = colorInput.value || "#55aa55";
-
-                if (this.editingZoneId) {
-                    const existing = this.zones.find((z) => z.id === this.editingZoneId);
-                    if (existing) {
-                        existing.name = name;
-                        existing.color = color;
-                        if (this.drawPoints.length >= 3) {
-                            existing.points = [...this.drawPoints];
+                const drawBtn = wrap.querySelector("#mc-zone-draw-btn");
+                drawBtn.onclick = () => {
+                    if (this.drawingZone) {
+                        this.cancelZoneDrawing();
+                    } else {
+                        this.drawingZone = true;
+                        if (!this.editingZoneId) {
+                            this.drawPoints = [];
                         }
+                        drawBtn.classList.add("active");
+                        this.renderDrawPreview();
                     }
-                } else {
-                    if (this.drawPoints.length < 3) {
+                };
+
+                wrap.querySelector("#mc-zone-undo-btn").onclick = () => {
+                    if (this.drawPoints.length > 0) {
+                        this.drawPoints.pop();
+                        this.renderDrawPreview();
+                    }
+                };
+
+                wrap.querySelector("#mc-zone-finish-btn").onclick = async () => {
+                    if (!S.worldList.curWorld) {
                         return;
                     }
-                    this.zones.push({
-                        id: Date.now().toString(36),
-                        world: S.worldList.curWorld.name,
-                        name,
-                        color,
-                        points: [...this.drawPoints],
-                    });
-                }
+                    const nameInput = wrap.querySelector("#mc-zone-name-input");
+                    const colorInput = wrap.querySelector("#mc-zone-color-input");
+                    const name = nameInput.value.trim() || "Zone";
+                    const color = colorInput.value || "#55aa55";
 
-                const ok = await this.saveZones();
-                if (ok) {
-                    nameInput.value = "";
-                    this.cancelZoneDrawing();
-                    this.renderZones();
-                    this.renderAdminZoneList();
-                }
-            };
+                    if (this.editingZoneId) {
+                        const existing = this.zones.find((z) => z.id === this.editingZoneId);
+                        if (existing) {
+                            existing.name = name;
+                            existing.color = color;
+                            if (this.drawPoints.length >= 3) {
+                                existing.points = [...this.drawPoints];
+                            }
+                        }
+                    } else {
+                        if (this.drawPoints.length < 3) {
+                            return;
+                        }
+                        this.zones.push({
+                            id: Date.now().toString(36),
+                            world: S.worldList.curWorld.name,
+                            name,
+                            color,
+                            points: [...this.drawPoints],
+                        });
+                    }
 
-            this.renderAdminZoneList();
-            void this.loadZones();
+                    const ok = await this.saveZones();
+                    if (ok) {
+                        nameInput.value = "";
+                        this.cancelZoneDrawing();
+                        this.renderZones();
+                        this.renderAdminZoneList();
+                    }
+                };
+
+                this.renderAdminZoneList();
+                void this.loadZones();
+            }
+
+            if (obs) {
+                obs.disconnect();
+                obs = null;
+            }
         };
 
-        const obs = new MutationObserver(tryInject);
+        obs = new MutationObserver(tryInject);
         obs.observe(document.body, { childList: true, subtree: true });
         tryInject();
     }

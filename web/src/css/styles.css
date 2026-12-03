@@ -955,29 +955,51 @@ div.leaflet-control-layers.coordinates {
     box-sizing: border-box;
 }
 
-/* Mobile & Touch Optimizations — compact & comfortable */
+/* Mobile & Touch Optimizations — slightly more compact */
 @media (max-width: 768px), (pointer: coarse) {
     #sidebar-toggle {
-        width: 36px;
-        height: 36px;
-        font-size: 17px;
+        width: 32px;
+        height: 32px;
+        font-size: 15px;
     }
     #sidebar {
-        width: calc(100vw - 20px);
-        max-width: 340px;
+        min-width: 230px;
+        width: calc(100vw - 24px);
+        max-width: 285px;
+        padding: 8px;
+        font-size: 12px;
+    }
+    .mc-sidebar-header {
+        font-size: 12px;
+        padding-bottom: 6px;
     }
     .mc-tab,
     .mc-btn,
     #mc-chat-toggle {
-        min-height: 30px;
-        font-size: 12px;
+        min-height: 26px;
+        padding: 4px 6px;
+        font-size: 11px;
     }
     .mc-icon-btn {
-        width: 28px;
-        height: 28px;
-        font-size: 14px;
+        width: 24px;
+        height: 24px;
+        font-size: 12px;
+    }
+    #sidebar fieldset {
+        padding: 5px;
     }
     #sidebar fieldset a {
-        padding: 7px 8px;
+        padding: 5px 6px;
+    }
+    #mc-chat-box {
+        width: 270px;
+        height: 195px;
+    }
+    #mc-context-menu {
+        min-width: 155px;
+    }
+    .mc-ctx-item {
+        padding: 4px 7px;
+        font-size: 11px;
     }
 }
