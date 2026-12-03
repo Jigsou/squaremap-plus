@@ -33,10 +33,18 @@ jobs:
       - name: Build Fabric JAR
         run: ./gradlew :squaremap-fabric:build
 
+      - name: Prepare final shaded JAR
+        run: |
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          JAR=$(ls fabric/build/libs/squaremap-fabric-mc*.jar | head -n 1)
+          echo "Selected shaded JAR: $JAR"
+          mkdir -p release-assets
+          cp "$JAR" "release-assets/squaremap-plus-mc26.3-${TAG}.jar"
+
       - name: Create Release with JAR
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           name: "squaremap-plus ${{ github.event.inputs.tag || github.ref_name }}"
           generate_release_notes: true
-          files: fabric/build/libs/squaremap-fabric-*.jar
+          files: release-assets/squaremap-plus-mc26.3-*.jar
