@@ -179,6 +179,9 @@ class PlayerList {
             }
             if (this.parent.showPlayer(this.id)) {
                 this.parent.followPlayerMarker(this.id);
+                if (window.innerWidth <= 768) {
+                    document.getElementById("sidebar")?.classList.remove("show");
+                }
             }
         };
         link.appendChild(head);
