@@ -19,6 +19,9 @@ li {
     height: 100dvh;
     background: #0d0d0d;
 }
+#map .leaflet-tile-pane {
+    transition: filter 1.5s ease;
+}
 img.leaflet-tile {
     image-rendering: pixelated;
     image-rendering: -moz-crisp-edges;
@@ -175,6 +178,114 @@ div.leaflet-control-layers.coordinates {
     font-family: Consolas, "Courier New", monospace;
     font-size: 12px;
     text-shadow: 1px 1px 0 #000000;
+}
+.mc-coord-biome {
+    color: #8ce08c;
+}
+
+/* Off-screen player direction pills */
+#mc-offscreen-indicators {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9500;
+    overflow: hidden;
+}
+.mc-offscreen-pill {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 6px;
+    background: rgba(24, 24, 24, 0.92);
+    color: #ffffff;
+    border: 2px solid #0a0a0a;
+    box-shadow:
+        inset 1px 1px 0 #3a3a3a,
+        0 2px 8px rgba(0, 0, 0, 0.7);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    cursor: pointer;
+    text-shadow: 1px 1px 0 #000000;
+}
+.mc-offscreen-pill:hover {
+    background: #263826;
+    border-color: #55aa55;
+}
+.mc-offscreen-arrow {
+    display: inline-block;
+    color: #55ff55;
+    font-size: 11px;
+    line-height: 1;
+}
+.mc-offscreen-pill img.head {
+    width: 14px;
+    height: 14px;
+}
+.mc-offscreen-dist {
+    color: #cccccc;
+}
+
+/* Temporary shared map pings */
+.mc-ping-wrapper {
+    background: transparent;
+    border: none;
+}
+@keyframes mc-ping-ring {
+    0% {
+        transform: scale(0.35);
+        opacity: 0.95;
+    }
+    100% {
+        transform: scale(2.4);
+        opacity: 0;
+    }
+}
+.mc-ping-pulse {
+    position: relative;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.mc-ping-pulse::before,
+.mc-ping-pulse::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 3px solid var(--ping-color, #55ff55);
+    border-radius: 50%;
+    animation: mc-ping-ring 1.6s ease-out infinite;
+}
+.mc-ping-pulse::after {
+    animation-delay: 0.8s;
+}
+.mc-ping-pulse span {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ping-color, #55ff55);
+    box-shadow: 0 0 8px var(--ping-color, #55ff55);
+}
+
+/* Zone hover tooltip */
+.mc-zone-tooltip {
+    background: rgba(20, 20, 20, 0.94) !important;
+    color: #ffffff !important;
+    border: 2px solid #0a0a0a !important;
+    border-radius: 0 !important;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 7px !important;
+    text-shadow: 1px 1px 0 #000000;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.7) !important;
+}
+.mc-zone-tooltip::before {
+    display: none;
 }
 
 /* Bottom-left live chat */
@@ -618,11 +729,25 @@ div.leaflet-control-layers.coordinates {
     color: #9e9e9e;
 }
 .mc-tool-body,
-.mc-admin-editor {
+.mc-admin-editor,
+.mc-admin-upgrades {
     display: flex;
     flex-direction: column;
     gap: 6px;
     padding: 2px;
+}
+.mc-admin-upgrades {
+    margin-top: 6px;
+    padding-top: 8px;
+    border-top: 1px solid #2a2a2a;
+}
+.mc-admin-subhead {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #a8a8a8;
+    margin-top: 2px;
 }
 .mc-admin-topbar {
     display: flex;
@@ -761,4 +886,35 @@ div.leaflet-control-layers.coordinates {
     cursor: pointer;
     width: 100%;
     box-sizing: border-box;
+}
+
+/* Mobile & Touch Optimizations */
+@media (max-width: 768px), (pointer: coarse) {
+    #sidebar-toggle {
+        width: 42px;
+        height: 42px;
+        font-size: 20px;
+    }
+    #sidebar {
+        width: calc(100vw - 20px);
+        max-width: 380px;
+    }
+    .mc-tab,
+    .mc-btn,
+    #mc-chat-toggle {
+        min-height: 36px;
+        font-size: 13px;
+    }
+    .mc-icon-btn {
+        width: 32px;
+        height: 32px;
+        font-size: 15px;
+    }
+    #sidebar fieldset a {
+        padding: 9px 10px;
+    }
+    .mc-offscreen-pill {
+        padding: 5px 8px;
+        font-size: 12px;
+    }
 }
