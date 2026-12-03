@@ -82,6 +82,10 @@ img.leaflet-tile {
         inset -2px -2px 0 #121212,
         0 3px 8px rgba(0, 0, 0, 0.55) !important;
 }
+/* Hide redundant top-left Leaflet layers box (options moved to Settings panel) */
+.leaflet-top.leaflet-left .leaflet-control-layers {
+    display: none !important;
+}
 .leaflet-bar a,
 .leaflet-bar a:hover {
     background: #2b2b2b !important;
@@ -550,19 +554,16 @@ div.leaflet-control-layers.coordinates {
     color: #444444;
 }
 
-/* Bottom-right mini scale bar */
+/* Bottom-right mini scale bar — frameless & crisp */
 #mc-scale-bar {
     position: fixed;
     bottom: 10px;
-    right: 10px;
+    right: 12px;
     z-index: 9999;
-    background: rgba(30, 30, 30, 0.92);
-    border: 2px solid #0a0a0a;
-    box-shadow:
-        inset 1px 1px 0 #3a3a3a,
-        inset -1px -1px 0 #121212,
-        0 3px 8px rgba(0, 0, 0, 0.55);
-    padding: 4px 8px 6px;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 2px 4px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -572,24 +573,30 @@ div.leaflet-control-layers.coordinates {
 .mc-scale-label {
     font-family: Consolas, "Courier New", monospace;
     font-size: 11px;
-    color: #e6e6e6;
-    text-shadow: 1px 1px 0 #000000;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow:
+        1px 1px 0 #000000,
+        -1px -1px 0 #000000,
+        1px -1px 0 #000000,
+        -1px 1px 0 #000000;
     line-height: 1;
 }
 .mc-scale-line {
     height: 5px;
-    border-left: 2px solid #e6e6e6;
-    border-right: 2px solid #e6e6e6;
-    border-bottom: 2px solid #e6e6e6;
+    border-left: 2px solid #ffffff;
+    border-right: 2px solid #ffffff;
+    border-bottom: 2px solid #ffffff;
     box-sizing: border-box;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.95));
     transition: width 0.15s ease;
 }
 
-/* Sidebar toggle button */
-#sidebar-toggle {
+/* Top-right quick buttons: Settings FAB + Sidebar toggle */
+#sidebar-toggle,
+#mc-settings-fab {
     position: fixed;
     top: 10px;
-    right: 10px;
     z-index: 10001;
     width: 34px;
     height: 34px;
@@ -600,7 +607,6 @@ div.leaflet-control-layers.coordinates {
         inset 2px 2px 0 #454545,
         inset -2px -2px 0 #141414,
         0 3px 8px rgba(0, 0, 0, 0.55);
-    font-size: 16px;
     line-height: 1;
     cursor: pointer;
     display: flex;
@@ -608,8 +614,19 @@ div.leaflet-control-layers.coordinates {
     justify-content: center;
     text-shadow: 1px 1px 0 #000000;
 }
-#sidebar-toggle:hover {
+#sidebar-toggle {
+    right: 10px;
+    font-size: 16px;
+}
+#mc-settings-fab {
+    right: 48px;
+    font-size: 19px;
+    z-index: 9999;
+}
+#sidebar-toggle:hover,
+#mc-settings-fab:hover {
     background: #3d3d3d;
+    border-color: #55aa55;
 }
 
 /* Floating adaptable Minecraft panel */
@@ -657,18 +674,18 @@ div.leaflet-control-layers.coordinates {
 }
 .mc-header-btns {
     display: flex;
-    gap: 4px;
+    gap: 5px;
 }
 .mc-icon-btn {
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
     background: #2b2b2b;
-    color: #cccccc;
+    color: #e0e0e0;
     border: 2px solid #0a0a0a;
     box-shadow:
         inset 1px 1px 0 #424242,
         inset -1px -1px 0 #161616;
-    font-size: 13px;
+    font-size: 16px;
     line-height: 1;
     cursor: pointer;
     display: flex;
@@ -733,6 +750,12 @@ div.leaflet-control-layers.coordinates {
     box-shadow: inset 1px 1px 0 #0c0c0c;
     text-align: left;
     min-width: 0;
+}
+#sidebar fieldset.mc-admin-collapsed {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    padding: 0 2px;
 }
 #sidebar legend {
     padding: 0 6px;
@@ -1078,10 +1101,17 @@ div.leaflet-control-layers.coordinates {
 
 /* Mobile & Touch Optimizations — slightly more compact */
 @media (max-width: 768px), (pointer: coarse) {
-    #sidebar-toggle {
+    #sidebar-toggle,
+    #mc-settings-fab {
         width: 32px;
         height: 32px;
+    }
+    #sidebar-toggle {
         font-size: 15px;
+    }
+    #mc-settings-fab {
+        right: 46px;
+        font-size: 18px;
     }
     #sidebar {
         min-width: 230px;
@@ -1102,9 +1132,9 @@ div.leaflet-control-layers.coordinates {
         font-size: 11px;
     }
     .mc-icon-btn {
-        width: 24px;
-        height: 24px;
-        font-size: 12px;
+        width: 26px;
+        height: 26px;
+        font-size: 15px;
     }
     #sidebar fieldset {
         padding: 5px;

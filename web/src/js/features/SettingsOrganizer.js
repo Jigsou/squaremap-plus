@@ -16,27 +16,24 @@ export class SettingsOrganizer {
             if (!dn || !os || !zn) {
                 return;
             }
-            if (container.dataset.organized === "true") {
-                if (obs) {
-                    obs.disconnect();
-                    obs = null;
-                }
-                return;
-            }
 
-            const labels = Array.from(container.querySelectorAll(":scope > label"));
+            const labels = Array.from(container.querySelectorAll("label"));
             const rateRow = container.querySelector(".mc-setting-row");
             const shortcuts = container.querySelector(".mc-shortcuts-hint");
+            const wb = document.getElementById("mc-layer-worldborder");
+            const pl = document.getElementById("mc-layer-players");
 
             const findLabel = (re) => labels.find((l) => re.test(l.textContent || ""));
             const layerItems = [
                 findLabel(/shared waypoints/i),
                 zn.closest("label"),
+                wb?.closest("label"),
                 findLabel(/chunk\s*\/\s*region/i),
                 dn.closest("label"),
             ].filter(Boolean);
 
             const playerItems = [
+                pl?.closest("label"),
                 findLabel(/auto-compact/i),
                 findLabel(/always compact/i),
                 findLabel(/movement trails/i),
@@ -45,6 +42,11 @@ export class SettingsOrganizer {
 
             const used = new Set([...layerItems, ...playerItems]);
             const remaining = labels.filter((l) => !used.has(l));
+
+            const signature = `${layerItems.length}-${playerItems.length}-${remaining.length}`;
+            if (container.dataset.organizedSig === signature) {
+                return;
+            }
 
             const frag = document.createDocumentFragment();
 
@@ -71,9 +73,9 @@ export class SettingsOrganizer {
 
             container.innerHTML = "";
             container.appendChild(frag);
-            container.dataset.organized = "true";
+            container.dataset.organizedSig = signature;
 
-            if (obs) {
+            if (obs && wb && pl) {
                 obs.disconnect();
                 obs = null;
             }

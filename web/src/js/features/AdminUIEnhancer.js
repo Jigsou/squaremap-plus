@@ -19,6 +19,7 @@ export class AdminUIEnhancer {
         this.initWaypointIconPreview();
         this.initAdminLayoutOrganization();
         this.initWaypointListIcons();
+        this.initSettingsFab();
     }
 
     initWaypointIconPreview() {
@@ -72,6 +73,19 @@ export class AdminUIEnhancer {
             const allowPingsCb = document.getElementById("mc-admin-allow-pings");
             if (!editor || !upgrades || !allowPingsCb) {
                 return;
+            }
+
+            // Sync collapsed state class on Admin fieldset so no empty black box remains when collapsed
+            const fs = editor.closest("fieldset");
+            const body = fs?.querySelector(":scope > .mc-tool-body");
+            const collapseBtn = fs?.querySelector(".mc-admin-collapse-btn");
+            if (fs && body && collapseBtn && collapseBtn.dataset.boxFix !== "true") {
+                collapseBtn.dataset.boxFix = "true";
+                const syncCollapsedClass = () => {
+                    fs.classList.toggle("mc-admin-collapsed", body.style.display === "none");
+                };
+                collapseBtn.addEventListener("click", () => queueMicrotask(syncCollapsedClass));
+                syncCollapsedClass();
             }
 
             const topbar = editor.querySelector(".mc-admin-topbar");
@@ -144,5 +158,22 @@ export class AdminUIEnhancer {
         const obs = new MutationObserver(() => decorate());
         obs.observe(list, { childList: true });
         decorate();
+    }
+
+    // Prominent quick-access Settings button next to the top-right sidebar toggle
+    initSettingsFab() {
+        if (document.getElementById("mc-settings-fab")) {
+            return;
+        }
+        const fab = document.createElement("button");
+        fab.id = "mc-settings-fab";
+        fab.type = "button";
+        fab.title = "Settings & Layers";
+        fab.textContent = "⚙";
+        fab.addEventListener("click", (e) => {
+            e.stopPropagation();
+            S.sidebar?.openSettings?.();
+        });
+        document.body.appendChild(fab);
     }
 }
