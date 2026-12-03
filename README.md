@@ -1,118 +1,56 @@
-<div align="center">
+# squaremap-plus
 
-# squaremap
+A customized fork of [jpenilla/squaremap](https://github.com/jpenilla/squaremap) for **Minecraft Fabric 26.3**, featuring a dark Minecraft-inspired UI, real-time player & server telemetry, interactive map tools, and smoother navigation.
 
-[![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/jpenilla/squaremap/build.yml?branch=master)](https://github.com/jpenilla/squaremap/actions)
-[![Discord](https://img.shields.io/discord/390942438061113344?color=8C9CFE&label=discord&logo=discord&logoColor=white)](https://discord.gg/PHpuzZS)
-
-</div>
-
-## What is squaremap
-
-squaremap is a minimalistic and lightweight live world map viewer for Minecraft servers.
-
-squaremap hooks into your Minecraft server as a plugin or mod on a [supported platform](#supported-platforms), then generates and manages a live map of your server, viewable in any web browser.
+---
 
 ## Features
 
-* Ultra fast render times. Get your map rendered today, not next week.
-* Simple vanilla-like top down 2D view, designed for navigation.
-* Player markers showing yaw rotation, health, and armor.
-* Easy to [setup](https://github.com/jpenilla/squaremap/wiki/Installation) and [configure](https://github.com/jpenilla/squaremap/wiki/Default-config.yml).
-* Up to date Leaflet front-end.
-* [Addons and integrations](https://github.com/jpenilla/squaremap/wiki/Addons) for many popular plugins.
+### Interface & Navigation
+- **Minecraft-style dark UI** with beveled controls, collapsible floating drawer, and 3 clean tabs (`Map`, `Tools`, `Stats`) plus a dedicated settings (`⚙`) panel.
+- **Extended zoom-out (`minZoom: -3`)** for an 8x wider overview while keeping native zoom-0 tiles crisp.
+- **Dynamic block scale bar** in the bottom-right corner that updates live with zoom level.
+- **Improved player following**: click a player to follow, click again or drag the map to unfollow, and zoom freely without fighting the camera.
+- **Keyboard shortcuts**:
+  - `M` — Toggle sidebar menu
+  - `R` — Toggle Distance Ruler
+  - `1` / `2` / `3` — Switch between Overworld, Nether, and The End
+  - `Esc` — Stop following / cancel active tool
 
-## Supported platforms
+### Live Player Tracking
+- **Fast polling**: configurable player update rate (`250ms`, `500ms`, `1000ms`, `2000ms`) and 1s world tile refresh.
+- **Rich nameplates**: player head (with automatic fallback), health, armor, ping, XP level, and current biome.
+- **Smart auto-compact on overlap** (enabled by default): automatically compacts only players whose nameplates overlap at the current zoom level, expanding them back individually as you zoom in.
+- **AFK detection**: displays an `AFK` badge on the map and in the player list after 5 minutes without movement.
+- **Player movement trails**: optional toggle in Settings to draw recent player paths on the map.
+- **Sidebar metadata**: shows live ping and session duration next to each online player.
 
-- [Paper](https://papermc.io/)
-- [Fabric](https://fabricmc.net/) (requires [Fabric API](https://modrinth.com/mod/fabric-api))
-- [NeoForge](https://neoforged.net/)
-- [Sponge](https://www.spongepowered.org/)
+### Map Tools
+- **Nether Portal Calculator**: converts Overworld <-> Nether coordinates (`/8` and `x8`) with one-click map picking and clipboard copy.
+- **Distance Ruler**: multi-point measurement with a double-stroke gold/black line, live rubber-band preview attached to the cursor, click-to-snap on player markers, and travel time estimates (Walk, Sprint, Elytra, Nether `/8`).
 
-## Downloads
+### Server & Player Stats
+- **Server telemetry**: live TPS, MSPT, in-game time & weather, and loaded chunk count.
+- **Native Minecraft player stats**: Play Time, Mob Kills / Deaths, Distance On Foot (walk + sprint combined), Elytra distance, and Jumps.
 
-Downloads can be obtained from [Modrinth](https://modrinth.com/mod/squaremap).
+---
 
-<details>
-<summary>Development builds</summary>
+## Building from Source
 
-> Development builds are available at https://jenkins.jpenilla.xyz/job/squaremap/
-</details>
+### Requirements
+- **Java 25** (e.g. Eclipse Temurin 25)
+- **Bun** (used for bundling the web frontend)
 
-## Demo
-
-Official squaremap demo: https://squaremap-demo.jpenilla.com/
-
-## License
-
-This project is licensed under the [MIT license](https://github.com/jpenilla/squaremap/blob/master/LICENSE)
-
-Leaflet (the web ui frontend) is licensed under [2-clause BSD License](https://github.com/Leaflet/Leaflet/blob/master/LICENSE)
-
-## API
-
-squaremap provides simple APIs to draw markers, shapes, icons, and etc. on rendered maps. Javadocs are hosted on the maven repository alongside the binaries, and should be automatically downloaded by your IDE. 
-
-### Dependency Information
-
-Releases are published to Maven Central
-
-<details>
-<summary>Using snapshot builds</summary>
-
-> Snapshot builds are available on the Sonatype snapshots maven repository: `https://central.sonatype.com/repository/maven-snapshots/`
->
-> Consult your build tool's documentation for details on adding maven repositories to your project.
-</details>
-
-Maven
-```xml
-<dependency>
-    <groupId>xyz.jpenilla</groupId>
-    <artifactId>squaremap-api</artifactId>
-    <version>1.4.4</version>
-    <scope>provided</scope>
-</dependency>
+### Build (Windows PowerShell)
+```powershell
+git clone https://github.com/Jigsou/squaremap-plus.git
+cd squaremap-plus
+.\gradlew.bat :squaremap-fabric:build
 ```
 
-Gradle
-```kotlin
-repositories {
-    mavenCentral()
-}
+The compiled Fabric mod JAR will be located in `fabric/build/libs/`.
 
-dependencies {
-    compileOnly("xyz.jpenilla", "squaremap-api", "1.4.4")
-}
-```
+---
 
-## Develop
-
-### Prerequisites and setup
-- An up-to date JDK (i.e. Java 21 or later)
-- [Bun](https://bun.sh/) installed for building the web UI
-- Run `bun install` in the `web` directory to install the web UI dependencies
-
-### Plugin
-
-Build squaremap by invoking the `build` task with Gradle.
-
-```
-./gradlew build
-```
-
-### Web UI
-
-The web UI will be automatically built and included in the plugin jar by Gradle when building the plugin.
-
-When using the various run tasks (i.e. `:squaremap-paper:runServer`), Gradle will pass the
-`squaremap.devFrontend=true` and `squaremap.frontendPath=<absolute path to ./web>` system properties to
-the server. When these properties are present, the plugin will attempt to run the Vite dev server and
-proxy requests to it. This allows hot module reloading to work when developing the web UI.
-
-## bStats
-
-Usage stats for the Paper platform
-
-[![bStats Graph Data](https://bstats.org/signatures/bukkit/squaremap.svg)](https://bstats.org/plugin/bukkit/squaremap/13571)
+## Credits
+Based on [squaremap](https://github.com/jpenilla/squaremap) by **jpenilla** and contributors, licensed under the MIT License.
