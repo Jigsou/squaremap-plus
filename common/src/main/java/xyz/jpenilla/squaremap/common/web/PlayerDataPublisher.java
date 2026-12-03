@@ -67,6 +67,7 @@ public final class PlayerDataPublisher implements Runnable {
         this.jsonStore = jsonStore;
         this.executor = executor;
         this.serverStatsPublisher = serverStatsPublisher;
+        AdminWaypointsHandler.setServerAccess(serverAccess);
     }
 
     @Override

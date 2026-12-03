@@ -8,6 +8,7 @@ import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.checkerframework.checker.nullness.qual.NonNull;
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.checkerframework.framework.qual.DefaultQualifier;
 import xyz.jpenilla.squaremap.common.SquaremapDirectories;
 import xyz.jpenilla.squaremap.common.util.Json;
@@ -16,6 +17,7 @@ import xyz.jpenilla.squaremap.common.util.Json;
 @Singleton
 public final class ChatLogPublisher {
     private static final int MAX_MESSAGES = 50;
+    private static volatile @Nullable ChatLogPublisher INSTANCE;
     private final SquaremapDirectories directories;
     private final WebJsonStore jsonStore;
     private final Deque<Map<String, Object>> messages = new ArrayDeque<>();
@@ -24,7 +26,12 @@ public final class ChatLogPublisher {
     public ChatLogPublisher(final SquaremapDirectories directories, final WebJsonStore jsonStore) {
         this.directories = directories;
         this.jsonStore = jsonStore;
+        INSTANCE = this;
         this.publish();
+    }
+
+    public static @Nullable ChatLogPublisher instance() {
+        return INSTANCE;
     }
 
     public synchronized void addMessage(final String sender, final String message, final String type) {
