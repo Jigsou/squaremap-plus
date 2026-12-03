@@ -2,13 +2,12 @@ package xyz.jpenilla.squaremap.common.web.httpd;
 
 import io.undertow.server.HttpServerExchange;
 import io.undertow.util.Headers;
+import io.undertow.util.SameThreadExecutor;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -18,6 +17,7 @@ import xyz.jpenilla.squaremap.common.world.WorldIdentifiers;
 final class BiomeLookupService {
     private static final long RATE_WINDOW_MS = 1_000L;
     private static final int MAX_REQ_PER_WINDOW = 15;
+    private static final int MAX_TRACKED_IPS = 2048;
     private static final int CACHE_MAX = 2048;
 
     private final ConcurrentHashMap<String, long[]> rateByIp = new ConcurrentHashMap<>();
@@ -32,6 +32,9 @@ final class BiomeLookupService {
 
     private boolean isRateLimited(final String ip) {
         final long now = System.currentTimeMillis();
+        if (this.rateByIp.size() > MAX_TRACKED_IPS) {
+            this.rateByIp.entrySet().removeIf(e -> now - e.getValue()[0] > RATE_WINDOW_MS);
+        }
         final long[] state = this.rateByIp.compute(ip, (k, cur) -> {
             if (cur == null || now - cur[0] > RATE_WINDOW_MS) {
                 return new long[]{now, 1L};
@@ -77,32 +80,30 @@ final class BiomeLookupService {
             for (final ServerLevel level : access.levels()) {
                 if (WorldIdentifiers.webName(level).equals(worldParam)) {
                     final MinecraftServer server = level.getServer();
-                    final CompletableFuture<String> future = new CompletableFuture<>();
-                    server.execute(() -> {
+                    // Async dispatch: never block Undertow HTTP threads waiting for the server tick
+                    exchange.dispatch(SameThreadExecutor.INSTANCE, () -> server.execute(() -> {
+                        String biome = "";
                         try {
-                            if (!level.hasChunk(x >> 4, z >> 4)) {
-                                future.complete("");
-                                return;
-                            }
-                            final String biome = level.getNoiseBiome(x >> 2, 16, z >> 2).unwrapKey().map(key -> {
-                                final String raw = key.toString();
-                                final int slash = raw.lastIndexOf('/');
-                                if (slash >= 0 && raw.endsWith("]")) {
-                                    return raw.substring(slash + 1, raw.length() - 1).trim();
+                            if (level.hasChunk(x >> 4, z >> 4)) {
+                                biome = level.getNoiseBiome(x >> 2, 16, z >> 2).unwrapKey().map(key -> {
+                                    final String raw = key.toString();
+                                    final int slash = raw.lastIndexOf('/');
+                                    if (slash >= 0 && raw.endsWith("]")) {
+                                        return raw.substring(slash + 1, raw.length() - 1).trim();
+                                    }
+                                    return raw;
+                                }).orElse("").replace("\"", "");
+                                if (!biome.isEmpty()) {
+                                    this.cache.put(cacheKey, biome);
                                 }
-                                return raw;
-                            }).orElse("").replace("\"", "");
-                            future.complete(biome);
-                        } catch (final Exception e) {
-                            future.complete("");
+                            }
+                        } catch (final Exception ignored) {
                         }
-                    });
-                    final String biome = future.get(250, TimeUnit.MILLISECONDS);
-                    if (!biome.isEmpty()) {
-                        this.cache.put(cacheKey, biome);
-                    }
-                    exchange.setStatusCode(200);
-                    exchange.getResponseSender().send("{\"biome\":\"" + biome + "\"}");
+                        if (!exchange.isComplete()) {
+                            exchange.setStatusCode(200);
+                            exchange.getResponseSender().send("{\"biome\":\"" + biome + "\"}");
+                        }
+                    }));
                     return;
                 }
             }

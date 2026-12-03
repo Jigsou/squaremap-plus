@@ -23,6 +23,7 @@ import xyz.jpenilla.squaremap.common.web.ChatLogPublisher;
 
 public final class AdminWaypointsHandler {
     private static final int MAX_JSON_BODY_BYTES = 512 * 1024;
+    private static final int MAX_SMALL_BODY_BYTES = 2048;
 
     private static volatile boolean hideSneaking = true;
     private static volatile boolean allowPings = true;
@@ -102,6 +103,16 @@ public final class AdminWaypointsHandler {
         return false;
     }
 
+    private static boolean enforceMaxBody(final HttpServerExchange exchange, final int maxBytes) {
+        if (exchange.getRequestContentLength() > maxBytes) {
+            exchange.setStatusCode(413);
+            exchange.getResponseSender().send("{\"ok\":false,\"error\":\"Payload too large\"}");
+            return false;
+        }
+        exchange.setMaxEntitySize(maxBytes);
+        return true;
+    }
+
     public boolean handle(final HttpServerExchange exchange) {
         final String path = exchange.getRelativePath();
         final var method = exchange.getRequestMethod();
@@ -169,7 +180,7 @@ public final class AdminWaypointsHandler {
 
     private void handleSaveSettings(final HttpServerExchange exchange) {
         exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, "application/json; charset=utf-8");
-        if (!this.requireAdmin(exchange)) {
+        if (!this.requireAdmin(exchange) || !enforceMaxBody(exchange, MAX_SMALL_BODY_BYTES)) {
             return;
         }
         exchange.getRequestReceiver().receiveFullString((ex, body) -> {
@@ -204,7 +215,7 @@ public final class AdminWaypointsHandler {
 
     private void handleBroadcast(final HttpServerExchange exchange) {
         exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, "application/json; charset=utf-8");
-        if (!this.requireAdmin(exchange)) {
+        if (!this.requireAdmin(exchange) || !enforceMaxBody(exchange, MAX_SMALL_BODY_BYTES)) {
             return;
         }
         exchange.getRequestReceiver().receiveFullString((ex, body) -> {
@@ -267,7 +278,7 @@ public final class AdminWaypointsHandler {
 
     private void handleChangePassword(final HttpServerExchange exchange) {
         exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, "application/json; charset=utf-8");
-        if (!this.requireAdmin(exchange)) {
+        if (!this.requireAdmin(exchange) || !enforceMaxBody(exchange, MAX_SMALL_BODY_BYTES)) {
             return;
         }
         exchange.getRequestReceiver().receiveFullString((ex, body) -> {
@@ -295,34 +306,36 @@ public final class AdminWaypointsHandler {
 
     private void handleSaveJsonArray(final HttpServerExchange exchange, final Path file, final String label) {
         exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, "application/json; charset=utf-8");
-        if (!this.requireAdmin(exchange)) {
+        if (!this.requireAdmin(exchange) || !enforceMaxBody(exchange, MAX_JSON_BODY_BYTES)) {
             return;
         }
-        exchange.getRequestReceiver().receiveFullString((ex, body) -> {
-            try {
-                final String trimmed = body == null ? "[]" : body.trim();
-                if (trimmed.length() > MAX_JSON_BODY_BYTES) {
-                    ex.setStatusCode(413);
-                    ex.getResponseSender().send("{\"ok\":false,\"error\":\"Payload too large\"}");
-                    return;
-                }
-                final JsonElement parsed = JsonParser.parseString(trimmed);
-                if (!parsed.isJsonArray()) {
+        exchange.getRequestReceiver().receiveFullString(
+            (ex, body) -> {
+                try {
+                    final String trimmed = body == null ? "[]" : body.trim();
+                    final JsonElement parsed = JsonParser.parseString(trimmed);
+                    if (!parsed.isJsonArray()) {
+                        ex.setStatusCode(400);
+                        ex.getResponseSender().send("{\"ok\":false,\"error\":\"Expected JSON array\"}");
+                        return;
+                    }
+                    AdminAuthService.writeAtomic(file, Json.gson().toJson(parsed));
+                    ex.setStatusCode(200);
+                    ex.getResponseSender().send("{\"ok\":true}");
+                } catch (final IOException e) {
+                    Logging.logger().warn("Failed to save {}", label, e);
+                    ex.setStatusCode(500);
+                    ex.getResponseSender().send("{\"ok\":false,\"error\":\"IO error\"}");
+                } catch (final Exception e) {
                     ex.setStatusCode(400);
-                    ex.getResponseSender().send("{\"ok\":false,\"error\":\"Expected JSON array\"}");
-                    return;
+                    ex.getResponseSender().send("{\"ok\":false,\"error\":\"Invalid JSON\"}");
                 }
-                AdminAuthService.writeAtomic(file, Json.gson().toJson(parsed));
-                ex.setStatusCode(200);
-                ex.getResponseSender().send("{\"ok\":true}");
-            } catch (final IOException e) {
-                Logging.logger().warn("Failed to save {}", label, e);
-                ex.setStatusCode(500);
-                ex.getResponseSender().send("{\"ok\":false,\"error\":\"IO error\"}");
-            } catch (final Exception e) {
-                ex.setStatusCode(400);
-                ex.getResponseSender().send("{\"ok\":false,\"error\":\"Invalid JSON\"}");
-            }
-        }, StandardCharsets.UTF_8);
+            },
+            (ex, err) -> {
+                ex.setStatusCode(413);
+                ex.getResponseSender().send("{\"ok\":false,\"error\":\"Payload too large\"}");
+            },
+            StandardCharsets.UTF_8
+        );
     }
 }

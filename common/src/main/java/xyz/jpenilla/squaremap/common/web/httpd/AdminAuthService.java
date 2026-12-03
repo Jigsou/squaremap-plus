@@ -2,6 +2,7 @@ package xyz.jpenilla.squaremap.common.web.httpd;
 
 import io.undertow.server.HttpServerExchange;
 import java.io.IOException;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
@@ -11,16 +12,19 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import xyz.jpenilla.squaremap.common.Logging;
 
 final class AdminAuthService {
+    private static final String LEGACY_DEFAULT_PASSWORD = "changeme";
     private static final String PASSWORD_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*";
     private static final int GENERATED_PASSWORD_LENGTH = 16;
     static final int MIN_PASSWORD_LENGTH = 8;
     static final int MAX_PASSWORD_LENGTH = 128;
     private static final long AUTH_WINDOW_MS = 60_000L;
     private static final int MAX_AUTH_FAILURES_PER_WINDOW = 5;
+    private static final int MAX_TRACKED_IPS = 2048;
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final Path passwordFile;
@@ -34,7 +38,20 @@ final class AdminAuthService {
     static String clientIp(final HttpServerExchange exchange) {
         final InetSocketAddress addr = exchange.getSourceAddress();
         if (addr != null && addr.getAddress() != null) {
-            return addr.getAddress().getHostAddress();
+            final InetAddress inet = addr.getAddress();
+            // Trust reverse-proxy headers only when connection comes from loopback or private LAN
+            if (inet.isLoopbackAddress() || inet.isSiteLocalAddress()) {
+                final String cfIp = exchange.getRequestHeaders().getFirst("CF-Connecting-IP");
+                if (cfIp != null && !cfIp.isBlank()) {
+                    return cfIp.trim();
+                }
+                final String xff = exchange.getRequestHeaders().getFirst("X-Forwarded-For");
+                if (xff != null && !xff.isBlank()) {
+                    final int comma = xff.indexOf(',');
+                    return (comma >= 0 ? xff.substring(0, comma) : xff).trim();
+                }
+            }
+            return inet.getHostAddress();
         }
         return "unknown";
     }
@@ -44,12 +61,17 @@ final class AdminAuthService {
         if (parent != null) {
             Files.createDirectories(parent);
         }
-        final Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
-        Files.writeString(tmp, content, StandardCharsets.UTF_8);
+        final Path tmp = Files.createTempFile(parent != null ? parent : Path.of("."), target.getFileName() + ".", ".tmp");
         try {
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-        } catch (final AtomicMoveNotSupportedException e) {
-            Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            Files.writeString(tmp, content, StandardCharsets.UTF_8);
+            try {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (final AtomicMoveNotSupportedException e) {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (final IOException e) {
+            Files.deleteIfExists(tmp);
+            throw e;
         }
     }
 
@@ -67,6 +89,15 @@ final class AdminAuthService {
                 writeAtomic(this.passwordFile, generateRandomPassword() + "\n");
                 Logging.logger().info(
                     "Generated random squaremap-plus admin password at {} (open this file to view or change it).",
+                    this.passwordFile
+                );
+                return;
+            }
+            final String existing = Files.readString(this.passwordFile, StandardCharsets.UTF_8).trim();
+            if (existing.isEmpty() || existing.equals(LEGACY_DEFAULT_PASSWORD)) {
+                writeAtomic(this.passwordFile, generateRandomPassword() + "\n");
+                Logging.logger().warn(
+                    "Replaced insecure legacy admin password in {} with a newly generated random password.",
                     this.passwordFile
                 );
             }
@@ -87,6 +118,12 @@ final class AdminAuthService {
         return null;
     }
 
+    private void pruneIfNeeded(final long now) {
+        if (this.authFailuresByIp.size() > MAX_TRACKED_IPS) {
+            this.authFailuresByIp.entrySet().removeIf(e -> now - e.getValue()[0] > AUTH_WINDOW_MS);
+        }
+    }
+
     boolean isRateLimited(final HttpServerExchange exchange) {
         final String ip = clientIp(exchange);
         final long now = System.currentTimeMillis();
@@ -101,26 +138,31 @@ final class AdminAuthService {
         return state[1] >= MAX_AUTH_FAILURES_PER_WINDOW;
     }
 
-    private void recordFailure(final String ip) {
+    boolean isAuthorized(final HttpServerExchange exchange) {
+        final String ip = clientIp(exchange);
         final long now = System.currentTimeMillis();
+        this.pruneIfNeeded(now);
+
+        // Atomically reserve/check rate-limit slot before comparing password
+        final AtomicBoolean blocked = new AtomicBoolean(false);
         this.authFailuresByIp.compute(ip, (k, state) -> {
             if (state == null || now - state[0] > AUTH_WINDOW_MS) {
                 return new long[]{now, 1L};
             }
+            if (state[1] >= MAX_AUTH_FAILURES_PER_WINDOW) {
+                blocked.set(true);
+                return state;
+            }
             state[1]++;
             return state;
         });
-    }
-
-    boolean isAuthorized(final HttpServerExchange exchange) {
-        final String ip = clientIp(exchange);
-        if (this.isRateLimited(exchange)) {
+        if (blocked.get()) {
             return false;
         }
+
         final String provided = exchange.getRequestHeaders().getFirst("X-Admin-Password");
         final @Nullable String expected = this.readPassword();
         if (provided == null || provided.isEmpty() || expected == null) {
-            this.recordFailure(ip);
             return false;
         }
         final boolean match = MessageDigest.isEqual(
@@ -129,8 +171,6 @@ final class AdminAuthService {
         );
         if (match) {
             this.authFailuresByIp.remove(ip);
-        } else {
-            this.recordFailure(ip);
         }
         return match;
     }
