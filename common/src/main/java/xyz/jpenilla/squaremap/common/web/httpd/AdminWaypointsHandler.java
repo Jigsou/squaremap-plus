@@ -1,5 +1,6 @@
 package xyz.jpenilla.squaremap.common.web.httpd;
 
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -7,11 +8,13 @@ import io.undertow.server.HttpServerExchange;
 import io.undertow.util.Headers;
 import io.undertow.util.Methods;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.Function;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -35,6 +38,8 @@ public final class AdminWaypointsHandler {
     private final Path settingsFile;
     private final Path waypointsFile;
     private final Path zonesFile;
+    private final VersionedJsonFile waypointsStore;
+    private final VersionedJsonFile zonesStore;
 
     public AdminWaypointsHandler(final SquaremapDirectories directories) {
         this.authService = new AdminAuthService(directories.dataDirectory().resolve("admin-password.txt"));
@@ -43,6 +48,8 @@ public final class AdminWaypointsHandler {
         this.settingsFile = directories.dataDirectory().resolve("admin-settings.json");
         this.waypointsFile = directories.webDirectory().resolve("tiles").resolve("waypoints.json");
         this.zonesFile = directories.webDirectory().resolve("tiles").resolve("zones.json");
+        this.waypointsStore = new VersionedJsonFile(this.waypointsFile);
+        this.zonesStore = new VersionedJsonFile(this.zonesFile);
         this.ensureDataFiles();
     }
 
@@ -117,19 +124,19 @@ public final class AdminWaypointsHandler {
         final String path = exchange.getRelativePath();
         final var method = exchange.getRequestMethod();
         if (path.equals("/api/waypoints") && method.equals(Methods.GET)) {
-            this.handleGetJsonFile(exchange, this.waypointsFile);
+            this.handleGetJsonFile(exchange, this.waypointsStore);
             return true;
         }
         if (path.equals("/api/waypoints") && method.equals(Methods.POST)) {
-            this.handleSaveJsonArray(exchange, this.waypointsFile, "waypoints.json");
+            this.handleSaveJsonArray(exchange, this.waypointsStore, "waypoints.json", AdminDataValidator::validateWaypoints);
             return true;
         }
         if (path.equals("/api/zones") && method.equals(Methods.GET)) {
-            this.handleGetJsonFile(exchange, this.zonesFile);
+            this.handleGetJsonFile(exchange, this.zonesStore);
             return true;
         }
         if (path.equals("/api/zones") && method.equals(Methods.POST)) {
-            this.handleSaveJsonArray(exchange, this.zonesFile, "zones.json");
+            this.handleSaveJsonArray(exchange, this.zonesStore, "zones.json", AdminDataValidator::validateZones);
             return true;
         }
         if (path.equals("/api/pings") && method.equals(Methods.GET)) {
@@ -242,13 +249,14 @@ public final class AdminWaypointsHandler {
         }, StandardCharsets.UTF_8);
     }
 
-    private void handleGetJsonFile(final HttpServerExchange exchange, final Path file) {
+    private void handleGetJsonFile(final HttpServerExchange exchange, final VersionedJsonFile store) {
         exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, "application/json; charset=utf-8");
         exchange.getResponseHeaders().put(Headers.CACHE_CONTROL, "no-cache, no-store, must-revalidate");
         try {
-            final String content = Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : "[]";
+            final VersionedJsonFile.Snapshot snapshot = store.read();
+            exchange.getResponseHeaders().put(Headers.ETAG, snapshot.etag());
             exchange.setStatusCode(200);
-            exchange.getResponseSender().send(content);
+            exchange.getResponseSender().send(ByteBuffer.wrap(snapshot.bytes()));
         } catch (final IOException e) {
             exchange.setStatusCode(500);
             exchange.getResponseSender().send("[]");
@@ -284,6 +292,11 @@ public final class AdminWaypointsHandler {
         exchange.getRequestReceiver().receiveFullString((ex, body) -> {
             try {
                 final String newPwd = body == null ? "" : body.trim();
+                if (AdminAuthService.isLegacyDefault(newPwd)) {
+                    ex.setStatusCode(400);
+                    ex.getResponseSender().send("{\"ok\":false,\"error\":\"This password is not allowed\"}");
+                    return;
+                }
                 if (newPwd.length() < AdminAuthService.MIN_PASSWORD_LENGTH
                     || newPwd.length() > AdminAuthService.MAX_PASSWORD_LENGTH) {
                     ex.setStatusCode(400);
@@ -304,37 +317,68 @@ public final class AdminWaypointsHandler {
         }, StandardCharsets.UTF_8);
     }
 
-    private void handleSaveJsonArray(final HttpServerExchange exchange, final Path file, final String label) {
+    private static void sendError(final HttpServerExchange ex, final int status, final String error) {
+        final Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("ok", false);
+        resp.put("error", error);
+        ex.setStatusCode(status);
+        ex.getResponseSender().send(Json.gson().toJson(resp));
+    }
+
+    private void handleSaveJsonArray(
+        final HttpServerExchange exchange,
+        final VersionedJsonFile store,
+        final String label,
+        final Function<JsonArray, @Nullable String> validator
+    ) {
         exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, "application/json; charset=utf-8");
+        exchange.getResponseHeaders().put(Headers.CACHE_CONTROL, "no-cache, no-store, must-revalidate");
         if (!this.requireAdmin(exchange) || !enforceMaxBody(exchange, MAX_JSON_BODY_BYTES)) {
             return;
         }
+        final String ifMatch = exchange.getRequestHeaders().getFirst(Headers.IF_MATCH);
         exchange.getRequestReceiver().receiveFullString(
             (ex, body) -> {
+                final JsonArray array;
                 try {
-                    final String trimmed = body == null ? "[]" : body.trim();
-                    final JsonElement parsed = JsonParser.parseString(trimmed);
+                    final JsonElement parsed = JsonParser.parseString(body == null ? "" : body.trim());
                     if (!parsed.isJsonArray()) {
-                        ex.setStatusCode(400);
-                        ex.getResponseSender().send("{\"ok\":false,\"error\":\"Expected JSON array\"}");
+                        sendError(ex, 400, "Expected JSON array");
                         return;
                     }
-                    AdminAuthService.writeAtomic(file, Json.gson().toJson(parsed));
-                    ex.setStatusCode(200);
-                    ex.getResponseSender().send("{\"ok\":true}");
+                    array = parsed.getAsJsonArray();
+                } catch (final Exception e) {
+                    sendError(ex, 400, "Invalid JSON");
+                    return;
+                }
+                final @Nullable String invalid = validator.apply(array);
+                if (invalid != null) {
+                    sendError(ex, 400, "Invalid data: " + invalid);
+                    return;
+                }
+                try {
+                    final VersionedJsonFile.WriteResult result = store.writeIfMatch(ifMatch, Json.gson().toJson(array));
+                    switch (result.outcome()) {
+                        case PRECONDITION_REQUIRED -> sendError(ex, 428, "If-Match with the exact version is required");
+                        case PRECONDITION_FAILED -> {
+                            ex.getResponseHeaders().put(Headers.ETAG, result.etag());
+                            sendError(ex, 412, "Data was changed by someone else");
+                        }
+                        case OK -> {
+                            ex.getResponseHeaders().put(Headers.ETAG, result.etag());
+                            final Map<String, Object> resp = new LinkedHashMap<>();
+                            resp.put("ok", true);
+                            resp.put("etag", result.etag());
+                            ex.setStatusCode(200);
+                            ex.getResponseSender().send(Json.gson().toJson(resp));
+                        }
+                    }
                 } catch (final IOException e) {
                     Logging.logger().warn("Failed to save {}", label, e);
-                    ex.setStatusCode(500);
-                    ex.getResponseSender().send("{\"ok\":false,\"error\":\"IO error\"}");
-                } catch (final Exception e) {
-                    ex.setStatusCode(400);
-                    ex.getResponseSender().send("{\"ok\":false,\"error\":\"Invalid JSON\"}");
+                    sendError(ex, 500, "IO error");
                 }
             },
-            (ex, err) -> {
-                ex.setStatusCode(413);
-                ex.getResponseSender().send("{\"ok\":false,\"error\":\"Payload too large\"}");
-            },
+            (ex, err) -> sendError(ex, 413, "Payload too large"),
             StandardCharsets.UTF_8
         );
     }

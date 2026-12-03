@@ -1,6 +1,14 @@
 import L from "leaflet";
 import { S } from "./Squaremap.js";
 import { fetchJSON } from "./util/fetch.ts";
+import {
+    clearConflict,
+    createDraft,
+    describeSaveFailure,
+    fetchVersioned,
+    saveVersioned,
+    showConflict,
+} from "./util/versioned.js";
 
 const GRID_STORAGE_KEY = "squaremap_chunk_grid";
 const WAYPOINTS_VISIBLE_KEY = "squaremap_waypoints_visible";
@@ -88,7 +96,9 @@ class MapFeatures {
         this.adminPassword = null;
         this.isAdmin = false;
         this.waypoints = [];
-        this.editingId = null;
+        this.waypointsEtag = null;
+        // Draft bound to the list snapshot + ETag that existed when the edit started.
+        this.wpDraft = null;
         this.pickingWaypoint = false;
 
         this.gridLayer = L.layerGroup().addTo(S.map);
@@ -101,6 +111,7 @@ class MapFeatures {
         S.map.on("click", (e) => {
             this.hideContextMenu();
             if (this.pickingWaypoint && this.wpInputX && this.wpInputZ) {
+                this.ensureWpDraft();
                 const pt = S.toPoint(e.latlng);
                 this.wpInputX.value = String(Math.floor(pt.x));
                 this.wpInputZ.value = String(Math.floor(pt.y));
@@ -245,6 +256,7 @@ class MapFeatures {
                 action: () => {
                     this.sidebar.openSettings();
                     if (this.wpInputX && this.wpInputZ) {
+                        this.ensureWpDraft();
                         this.wpInputX.value = String(x);
                         this.wpInputZ.value = String(z);
                         this.wpInputName?.focus();
@@ -361,19 +373,14 @@ class MapFeatures {
         this.renderWaypoints();
     }
 
+    // Background refresh: updates the displayed list and latest version only. Never touches wpDraft.
     async refreshWaypoints() {
-        try {
-            const res = await fetch("api/waypoints", { cache: "no-store" });
-            if (!res.ok) return;
-            const data = await res.json();
-            if (Array.isArray(data)) {
-                this.waypoints = data;
-                this.renderWaypoints();
-                this.renderAdminList();
-            }
-        } catch {
-            // ignore network errors
-        }
+        const snap = await fetchVersioned("api/waypoints");
+        if (!snap) return;
+        this.waypoints = snap.items;
+        this.waypointsEtag = snap.etag;
+        this.renderWaypoints();
+        this.renderAdminList();
     }
 
     renderWaypoints() {
@@ -397,7 +404,7 @@ class MapFeatures {
                 const popupHtml = `
                     <div class="mc-wp-popup">
                         <strong>${escapeHtml(wp.name)}</strong>
-                        <div>X: ${wp.x}, Z: ${wp.z}</div>
+                        <div>X: ${escapeHtml(wp.x)}, Z: ${escapeHtml(wp.z)}</div>
                         ${wp.description ? `<div class="mc-wp-desc">${escapeHtml(wp.description)}</div>` : ""}
                     </div>
                 `;
@@ -561,8 +568,13 @@ class MapFeatures {
 
         savePwdBtn.addEventListener("click", async () => {
             const newPwd = newPwdInput.value.trim();
-            if (newPwd.length < 3) {
-                this.pwdChangeHint.textContent = "Min 3 characters";
+            if (newPwd.length < 8 || newPwd.length > 128) {
+                this.pwdChangeHint.textContent = "Password must be 8-128 characters";
+                this.pwdChangeHint.style.color = "#ff5555";
+                return;
+            }
+            if (newPwd.toLowerCase() === "changeme") {
+                this.pwdChangeHint.textContent = "This password is not allowed";
                 this.pwdChangeHint.style.color = "#ff5555";
                 return;
             }
@@ -582,7 +594,8 @@ class MapFeatures {
                         keyBtn.classList.remove("active");
                     }, 1200);
                 } else {
-                    this.pwdChangeHint.textContent = "Failed to update password";
+                    const err = await res.json().catch(() => ({}));
+                    this.pwdChangeHint.textContent = String(err.error || "Failed to update password");
                     this.pwdChangeHint.style.color = "#ff5555";
                 }
             } catch {
@@ -655,8 +668,25 @@ class MapFeatures {
         this.adminStatus = document.createElement("div");
         this.adminStatus.className = "mc-shortcuts-hint";
 
+        this.wpConflictBox = document.createElement("div");
+        this.wpConflictBox.className = "mc-tool-body";
+        this.wpConflictBox.style.display = "none";
+
         this.adminList = document.createElement("div");
         this.adminList.className = "mc-admin-list";
+
+        // Any user edit of the form starts a draft bound to the current snapshot (if none yet).
+        for (const el of [
+            this.wpInputName,
+            this.wpInputX,
+            this.wpInputZ,
+            this.wpIconSelect,
+            this.wpColorInput,
+            this.wpDescInput,
+        ]) {
+            el.addEventListener("input", () => this.ensureWpDraft());
+            el.addEventListener("change", () => this.ensureWpDraft());
+        }
 
         this.adminEditorBox.appendChild(topbar);
         this.adminEditorBox.appendChild(this.pwdBox);
@@ -666,6 +696,7 @@ class MapFeatures {
         this.adminEditorBox.appendChild(this.wpDescInput);
         this.adminEditorBox.appendChild(btnRow);
         this.adminEditorBox.appendChild(this.adminStatus);
+        this.adminEditorBox.appendChild(this.wpConflictBox);
         this.adminEditorBox.appendChild(this.adminList);
 
         body.appendChild(this.adminAuthBox);
@@ -683,7 +714,29 @@ class MapFeatures {
         S.map.getContainer().style.cursor = active ? "crosshair" : "";
     }
 
-    async saveCurrentWaypoint() {
+    beginWpDraft(editingId) {
+        this.wpDraft = createDraft(this.waypoints, this.waypointsEtag, editingId);
+        clearConflict(this.wpConflictBox);
+        if (this.wpSaveBtn) {
+            this.wpSaveBtn.textContent = editingId ? "Update Waypoint" : "Save Waypoint";
+        }
+    }
+
+    ensureWpDraft() {
+        if (!this.wpDraft) {
+            this.beginWpDraft(null);
+        }
+    }
+
+    clearWpForm() {
+        this.wpDraft = null;
+        this.wpInputName.value = "";
+        this.wpDescInput.value = "";
+        this.wpSaveBtn.textContent = "Save Waypoint";
+        clearConflict(this.wpConflictBox);
+    }
+
+    readWpForm() {
         const name = this.wpInputName.value.trim();
         const x = Number(this.wpInputX.value);
         const z = Number(this.wpInputZ.value);
@@ -692,15 +745,14 @@ class MapFeatures {
             !name ||
             this.wpInputX.value === "" ||
             this.wpInputZ.value === "" ||
-            Number.isNaN(x) ||
-            Number.isNaN(z) ||
+            !Number.isFinite(x) ||
+            !Number.isFinite(z) ||
             !world
         ) {
-            this.adminStatus.textContent = "Enter name, X and Z";
-            return;
+            return null;
         }
-        const wp = {
-            id: this.editingId || `wp_${Date.now()}`,
+        return {
+            id: this.wpDraft?.editingId || `wp_${Date.now()}`,
             name,
             world,
             x: Math.floor(x),
@@ -710,41 +762,99 @@ class MapFeatures {
             description: this.wpDescInput.value.trim(),
             visible: true,
         };
-        if (this.editingId) {
-            this.waypoints = this.waypoints.map((item) => (item.id === this.editingId ? wp : item));
-            this.editingId = null;
-        } else {
-            this.waypoints.push(wp);
-        }
-        await this.pushWaypointsToServer();
-        this.wpInputName.value = "";
-        this.wpDescInput.value = "";
-        this.wpSaveBtn.textContent = "Save Waypoint";
     }
 
-    async pushWaypointsToServer() {
+    setAdminStatus(text, color) {
+        this.adminStatus.textContent = text;
+        this.adminStatus.style.color = color;
+    }
+
+    async saveCurrentWaypoint() {
         if (!this.isAdmin || !this.adminPassword) return;
-        try {
-            const res = await fetch("api/waypoints", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "X-Admin-Password": this.adminPassword,
-                },
-                body: JSON.stringify(this.waypoints),
-            });
-            if (res.ok) {
-                this.adminStatus.textContent = "Saved for all users!";
-                this.adminStatus.style.color = "#55ff55";
-                this.renderWaypoints();
-                this.renderAdminList();
-            } else {
-                this.adminStatus.textContent = "Save failed (unauthorized)";
-                this.adminStatus.style.color = "#ff5555";
-            }
-        } catch {
-            this.adminStatus.textContent = "Network error";
-            this.adminStatus.style.color = "#ff5555";
+        const wp = this.readWpForm();
+        if (!wp) {
+            this.setAdminStatus("Enter name, X and Z", "#ff5555");
+            return;
+        }
+        const draft = this.wpDraft;
+        if (!draft) {
+            this.setAdminStatus("Start an edit first", "#ff5555");
+            return;
+        }
+        const nextList = draft.editingId
+            ? draft.baseItems.map((item) => (item.id === draft.editingId ? { ...item, ...wp } : item))
+            : [...draft.baseItems, wp];
+        const result = await saveVersioned("api/waypoints", nextList, draft.baseEtag, this.adminPassword);
+        if (this.wpDraft !== draft) {
+            return; // the user started another edit while saving
+        }
+        if (result.status === "ok") {
+            this.waypoints = nextList;
+            this.waypointsEtag = result.etag;
+            this.clearWpForm();
+            this.setAdminStatus("Saved for all users!", "#55ff55");
+            this.renderWaypoints();
+            this.renderAdminList();
+            return;
+        }
+        this.setAdminStatus(describeSaveFailure(result), "#ff5555");
+        if (result.status === "conflict" || result.status === "no-base") {
+            this.showWpConflict(wp);
+        }
+    }
+
+    showWpConflict(wp) {
+        showConflict(this.wpConflictBox, {
+            message: "Keep or copy your draft, or restart it on the latest version (nothing is merged automatically).",
+            draftJson: () => JSON.stringify(this.readWpForm() || wp, null, 2),
+            onRebase: () => void this.rebaseWpDraft(),
+            onDiscard: () => this.clearWpForm(),
+        });
+    }
+
+    // Explicit user action: bind the kept form values to the latest version. The user must review and Save again.
+    async rebaseWpDraft() {
+        await this.refreshWaypoints();
+        if (!this.waypointsEtag) {
+            this.setAdminStatus("Could not load the latest version", "#ff5555");
+            return;
+        }
+        const oldId = this.wpDraft?.editingId || null;
+        const latest = oldId ? this.waypoints.find((item) => item.id === oldId) : null;
+        this.beginWpDraft(latest ? oldId : null);
+        if (oldId && !latest) {
+            this.setAdminStatus("This waypoint was deleted meanwhile: saving will add it as new.", "#ffaa00");
+        } else if (latest) {
+            this.setAdminStatus(
+                `Latest saved: ${latest.name} (${latest.x}, ${latest.z}). Your values are kept: review, then Save.`,
+                "#ffaa00",
+            );
+        } else {
+            this.setAdminStatus("Draft moved onto the latest list: review, then Save.", "#ffaa00");
+        }
+    }
+
+    async deleteWaypoint(id) {
+        if (!this.isAdmin || !this.adminPassword) return;
+        const baseEtag = this.waypointsEtag;
+        const nextList = this.waypoints.filter((item) => item.id !== id);
+        const result = await saveVersioned("api/waypoints", nextList, baseEtag, this.adminPassword);
+        if (result.status === "ok") {
+            this.waypoints = nextList;
+            this.waypointsEtag = result.etag;
+            this.setAdminStatus("Deleted for all users", "#55ff55");
+            this.renderWaypoints();
+            this.renderAdminList();
+            return;
+        }
+        this.setAdminStatus(
+            result.status === "conflict"
+                ? "List changed meanwhile: check it and delete again."
+                : describeSaveFailure(result),
+            "#ff5555",
+        );
+        if (result.status === "conflict") {
+            void this.refreshWaypoints();
         }
     }
 
@@ -759,23 +869,19 @@ class MapFeatures {
             label.style.cursor = "pointer";
             label.title = "Click to edit";
             label.addEventListener("click", () => {
-                this.editingId = wp.id;
+                this.beginWpDraft(wp.id);
                 this.wpInputName.value = wp.name;
                 this.wpInputX.value = String(wp.x);
                 this.wpInputZ.value = String(wp.z);
                 this.wpIconSelect.value = wp.icon || "star";
                 this.wpColorInput.value = wp.color || "#ffaa00";
                 this.wpDescInput.value = wp.description || "";
-                this.wpSaveBtn.textContent = "Update Waypoint";
             });
             const delBtn = document.createElement("button");
             delBtn.type = "button";
             delBtn.className = "mc-mini-del";
             delBtn.textContent = "✕";
-            delBtn.addEventListener("click", () => {
-                this.waypoints = this.waypoints.filter((item) => item.id !== wp.id);
-                void this.pushWaypointsToServer();
-            });
+            delBtn.addEventListener("click", () => void this.deleteWaypoint(wp.id));
             row.appendChild(label);
             row.appendChild(delBtn);
             this.adminList.appendChild(row);

@@ -75,6 +75,11 @@ final class AdminAuthService {
         }
     }
 
+    /** True for the legacy default password, ignoring case and surrounding whitespace. */
+    static boolean isLegacyDefault(final @Nullable String password) {
+        return password != null && password.trim().equalsIgnoreCase(LEGACY_DEFAULT_PASSWORD);
+    }
+
     private static String generateRandomPassword() {
         final StringBuilder sb = new StringBuilder(GENERATED_PASSWORD_LENGTH);
         for (int i = 0; i < GENERATED_PASSWORD_LENGTH; i++) {

@@ -1,5 +1,15 @@
 import L from "leaflet";
 import { S } from "./Squaremap.js";
+import {
+    buildZoneLabel,
+    buildZoneTooltip,
+    clearConflict,
+    createDraft,
+    describeSaveFailure,
+    fetchVersioned,
+    saveVersioned,
+    showConflict,
+} from "./util/versioned.js";
 
 const DAY_NIGHT_KEY = "squaremap_day_night_tint";
 const OFFSCREEN_KEY = "squaremap_offscreen_indicators";
@@ -21,6 +31,9 @@ class MapUpgrades {
         this.allowPings = true;
         this.lastPingAt = 0;
         this.zones = [];
+        this.zonesEtag = null;
+        // Draft bound to the zone list snapshot + ETag that existed when the edit started.
+        this.zoneDraft = null;
         this.zoneLayerGroup = L.layerGroup().addTo(S.map);
         this.drawLayerGroup = L.layerGroup().addTo(S.map);
         this.pingLayerGroup = L.layerGroup().addTo(S.map);
@@ -43,6 +56,7 @@ class MapUpgrades {
         this.initMapListeners();
 
         void this.loadZones();
+        this.zonesTimer = window.setInterval(() => void this.loadZones(), 10000);
         void this.pollPings();
         void this.updateDayNightTint();
     }
@@ -536,22 +550,169 @@ class MapUpgrades {
     /* ========================
      * 4. Admin Zones / Territories (legacy ID normalization + live preview + undo + edit)
      * ======================== */
+    // Background refresh: updates the displayed list and latest version only. Never touches zoneDraft.
     async loadZones() {
-        try {
-            const res = await fetch("api/zones", { cache: "no-store" });
-            if (!res.ok) {
+        const snap = await fetchVersioned("api/zones");
+        if (!snap) {
+            return;
+        }
+        // Legacy zones without id get a deterministic id; it is persisted on the next successful save.
+        this.zones = snap.items.map((z, idx) => ({
+            ...z,
+            id: z.id || `zone-${idx}-${String(z.name || "z").replace(/\W+/g, "")}`,
+        }));
+        this.zonesEtag = snap.etag;
+        this.renderZones();
+        this.renderAdminZoneList();
+    }
+
+    beginZoneDraft(editingId) {
+        this.zoneDraft = createDraft(this.zones, this.zonesEtag, editingId);
+        this.editingZoneId = editingId;
+        clearConflict(document.getElementById("mc-zone-conflict"));
+    }
+
+    ensureZoneDraft() {
+        if (!this.zoneDraft) {
+            this.beginZoneDraft(null);
+        }
+    }
+
+    setZoneStatus(text, color) {
+        const el = document.getElementById("mc-zone-status");
+        if (el) {
+            el.textContent = text;
+            el.style.color = color;
+        }
+    }
+
+    async saveZoneDraft() {
+        const nameInput = document.getElementById("mc-zone-name-input");
+        const colorInput = document.getElementById("mc-zone-color-input");
+        if (!S.worldList.curWorld || !nameInput || !colorInput || !isAdminLoggedIn()) {
+            return;
+        }
+        const draft = this.zoneDraft;
+        if (!draft) {
+            this.setZoneStatus("Click Draw (or ✎) to start an edit", "#ff5555");
+            return;
+        }
+        const name = nameInput.value.trim() || "Zone";
+        const color = colorInput.value || "#55aa55";
+        let nextList;
+        if (draft.editingId) {
+            const base = draft.baseItems.find((z) => z.id === draft.editingId);
+            if (!base) {
+                this.setZoneStatus("Zone not found in your starting version", "#ff5555");
                 return;
             }
-            const data = await res.json();
-            const raw = Array.isArray(data) ? data : [];
-            this.zones = raw.map((z, idx) => ({
-                ...z,
-                id: z.id || `zone-${idx}-${(z.name || "z").replace(/\W+/g, "")}`,
-            }));
+            const points = this.drawPoints.length >= 3 ? this.drawPoints.map((p) => [...p]) : base.points;
+            nextList = draft.baseItems.map((z) => (z.id === draft.editingId ? { ...z, name, color, points } : z));
+        } else {
+            if (this.drawPoints.length < 3) {
+                this.setZoneStatus("A zone needs at least 3 points", "#ff5555");
+                return;
+            }
+            nextList = [
+                ...draft.baseItems,
+                {
+                    id: Date.now().toString(36),
+                    world: S.worldList.curWorld.name,
+                    name,
+                    color,
+                    points: this.drawPoints.map((p) => [...p]),
+                },
+            ];
+        }
+        const result = await saveVersioned("api/zones", nextList, draft.baseEtag, getAdminPassword());
+        if (this.zoneDraft !== draft) {
+            return; // another edit was started while saving
+        }
+        if (result.status === "ok") {
+            this.zones = nextList;
+            this.zonesEtag = result.etag;
+            nameInput.value = "";
+            this.cancelZoneDrawing();
+            this.setZoneStatus("Zone saved for all users", "#55ff55");
             this.renderZones();
             this.renderAdminZoneList();
-        } catch {
-            // ignore
+            return;
+        }
+        this.setZoneStatus(describeSaveFailure(result), "#ff5555");
+        if (result.status === "conflict" || result.status === "no-base") {
+            const conflictEl = document.getElementById("mc-zone-conflict");
+            if (conflictEl) {
+                showConflict(conflictEl, {
+                    message:
+                        "Keep or copy your draft, or restart it on the latest version (nothing is merged automatically).",
+                    draftJson: () =>
+                        JSON.stringify(
+                            {
+                                id: draft.editingId,
+                                name: nameInput.value.trim() || "Zone",
+                                color: colorInput.value,
+                                points: this.drawPoints,
+                            },
+                            null,
+                            2,
+                        ),
+                    onRebase: () => void this.rebaseZoneDraft(),
+                    onDiscard: () => {
+                        nameInput.value = "";
+                        this.cancelZoneDrawing();
+                        this.setZoneStatus("", "");
+                    },
+                });
+            }
+        }
+    }
+
+    // Explicit user action: keep drawn points / form values, bind them to the latest version. User must Save again.
+    async rebaseZoneDraft() {
+        await this.loadZones();
+        if (!this.zonesEtag) {
+            this.setZoneStatus("Could not load the latest version", "#ff5555");
+            return;
+        }
+        const oldId = this.zoneDraft?.editingId || null;
+        const latest = oldId ? this.zones.find((z) => z.id === oldId) : null;
+        this.beginZoneDraft(latest ? oldId : null);
+        this.drawingZone = true;
+        const saveBtn = document.getElementById("mc-zone-finish-btn");
+        if (saveBtn) saveBtn.textContent = latest ? "Update" : "Save";
+        this.renderDrawPreview();
+        if (oldId && !latest) {
+            this.setZoneStatus("This zone was deleted meanwhile: saving will add it as new.", "#ffaa00");
+        } else if (latest) {
+            this.setZoneStatus(`Latest saved name: "${latest.name}". Your draft is kept: review, then Save.`, "#ffaa00");
+        } else {
+            this.setZoneStatus("Draft moved onto the latest list: review, then Save.", "#ffaa00");
+        }
+    }
+
+    async deleteZone(id) {
+        if (!isAdminLoggedIn()) {
+            return;
+        }
+        const nextList = this.zones.filter((item) => item.id !== id);
+        const result = await saveVersioned("api/zones", nextList, this.zonesEtag, getAdminPassword());
+        if (result.status === "ok") {
+            this.zones = nextList;
+            this.zonesEtag = result.etag;
+            if (this.editingZoneId === id) {
+                this.cancelZoneDrawing();
+            }
+            this.setZoneStatus("Zone deleted for all users", "#55ff55");
+            this.renderZones();
+            this.renderAdminZoneList();
+            return;
+        }
+        this.setZoneStatus(
+            result.status === "conflict" ? "Zones changed meanwhile: check the list and delete again." : describeSaveFailure(result),
+            "#ff5555",
+        );
+        if (result.status === "conflict") {
+            void this.loadZones();
         }
     }
 
@@ -573,7 +734,7 @@ class MapUpgrades {
                 fillColor: color,
                 fillOpacity: 0.22,
             });
-            poly.bindTooltip(z.name || "Zone", {
+            poly.bindTooltip(buildZoneTooltip(document, z), {
                 sticky: true,
                 direction: "top",
                 className: "mc-zone-tooltip",
@@ -630,6 +791,8 @@ class MapUpgrades {
     cancelZoneDrawing() {
         this.drawingZone = false;
         this.editingZoneId = null;
+        this.zoneDraft = null;
+        clearConflict(document.getElementById("mc-zone-conflict"));
         this.drawPoints = [];
         this.cursorLatLng = null;
         this.drawLayerGroup.clearLayers();
@@ -642,18 +805,6 @@ class MapUpgrades {
         if (saveBtn) {
             saveBtn.textContent = "Save";
         }
-    }
-
-    async saveZones() {
-        const res = await fetch("api/zones", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-                "X-Admin-Password": getAdminPassword(),
-            },
-            body: JSON.stringify(this.zones),
-        });
-        return res.ok;
     }
 
     /* ========================
@@ -747,8 +898,15 @@ class MapUpgrades {
                         <button type="button" id="mc-zone-undo-btn" class="mc-btn mc-btn-compact" title="Undo last point">↩</button>
                         <button type="button" id="mc-zone-finish-btn" class="mc-btn active">Save</button>
                     </div>
+                    <div id="mc-zone-status" class="mc-shortcuts-hint"></div>
+                    <div id="mc-zone-conflict" class="mc-tool-body" style="display:none"></div>
                     <div id="mc-admin-zone-list" class="mc-admin-list"></div>
                 `;
+                for (const id of ["#mc-zone-name-input", "#mc-zone-color-input"]) {
+                    const el = wrap.querySelector(id);
+                    el.addEventListener("input", () => this.ensureZoneDraft());
+                    el.addEventListener("change", () => this.ensureZoneDraft());
+                }
                 editor.appendChild(wrap);
 
                 wrap.querySelector("#mc-admin-allow-pings").onchange = async (e) => {
@@ -774,6 +932,7 @@ class MapUpgrades {
                     if (this.drawingZone) {
                         this.cancelZoneDrawing();
                     } else {
+                        this.ensureZoneDraft();
                         this.drawingZone = true;
                         if (!this.editingZoneId) {
                             this.drawPoints = [];
@@ -790,45 +949,7 @@ class MapUpgrades {
                     }
                 };
 
-                wrap.querySelector("#mc-zone-finish-btn").onclick = async () => {
-                    if (!S.worldList.curWorld) {
-                        return;
-                    }
-                    const nameInput = wrap.querySelector("#mc-zone-name-input");
-                    const colorInput = wrap.querySelector("#mc-zone-color-input");
-                    const name = nameInput.value.trim() || "Zone";
-                    const color = colorInput.value || "#55aa55";
-
-                    if (this.editingZoneId) {
-                        const existing = this.zones.find((z) => z.id === this.editingZoneId);
-                        if (existing) {
-                            existing.name = name;
-                            existing.color = color;
-                            if (this.drawPoints.length >= 3) {
-                                existing.points = [...this.drawPoints];
-                            }
-                        }
-                    } else {
-                        if (this.drawPoints.length < 3) {
-                            return;
-                        }
-                        this.zones.push({
-                            id: Date.now().toString(36),
-                            world: S.worldList.curWorld.name,
-                            name,
-                            color,
-                            points: [...this.drawPoints],
-                        });
-                    }
-
-                    const ok = await this.saveZones();
-                    if (ok) {
-                        nameInput.value = "";
-                        this.cancelZoneDrawing();
-                        this.renderZones();
-                        this.renderAdminZoneList();
-                    }
-                };
+                wrap.querySelector("#mc-zone-finish-btn").onclick = () => void this.saveZoneDraft();
 
                 this.renderAdminZoneList();
                 void this.loadZones();
@@ -854,19 +975,27 @@ class MapUpgrades {
         for (const z of this.zones) {
             const row = document.createElement("div");
             row.className = "mc-stat-row";
-            row.innerHTML = `
-                <span><span style="color:${z.color || "#55aa55"}">■</span> ${z.name}</span>
-                <span class="mc-zone-actions">
-                    <button type="button" class="mc-mini-edit" title="Edit zone">✎</button>
-                    <button type="button" class="mc-mini-del" title="Delete zone">✕</button>
-                </span>
-            `;
-            row.querySelector(".mc-mini-edit").onclick = () => {
+            // Zone names/colors are user data: build with text nodes only, never innerHTML.
+            const actions = document.createElement("span");
+            actions.className = "mc-zone-actions";
+            const editBtn = document.createElement("button");
+            editBtn.type = "button";
+            editBtn.className = "mc-mini-edit";
+            editBtn.title = "Edit zone";
+            editBtn.textContent = "✎";
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "mc-mini-del";
+            delBtn.title = "Delete zone";
+            delBtn.textContent = "✕";
+            actions.append(editBtn, delBtn);
+            row.append(buildZoneLabel(document, z), actions);
+            editBtn.onclick = () => {
                 const nameInput = document.getElementById("mc-zone-name-input");
                 const colorInput = document.getElementById("mc-zone-color-input");
                 const drawBtn = document.getElementById("mc-zone-draw-btn");
                 const saveBtn = document.getElementById("mc-zone-finish-btn");
-                this.editingZoneId = z.id;
+                this.beginZoneDraft(z.id);
                 this.drawingZone = true;
                 this.drawPoints = Array.isArray(z.points) ? z.points.map((p) => [...p]) : [];
                 if (nameInput) nameInput.value = z.name || "";
@@ -875,15 +1004,7 @@ class MapUpgrades {
                 if (saveBtn) saveBtn.textContent = "Update";
                 this.renderDrawPreview();
             };
-            row.querySelector(".mc-mini-del").onclick = async () => {
-                this.zones = this.zones.filter((item) => item.id !== z.id);
-                if (this.editingZoneId === z.id) {
-                    this.cancelZoneDrawing();
-                }
-                await this.saveZones();
-                this.renderZones();
-                this.renderAdminZoneList();
-            };
+            delBtn.onclick = () => void this.deleteZone(z.id);
             list.appendChild(row);
         }
     }
