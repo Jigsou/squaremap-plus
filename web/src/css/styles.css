@@ -150,6 +150,144 @@ div.leaflet-control-layers.coordinates {
     text-shadow: 1px 1px 0 #000000;
 }
 
+/* Bottom-left live chat */
+#mc-chat-toggle {
+    position: fixed;
+    bottom: 52px;
+    left: 10px;
+    z-index: 9999;
+    background: #2b2b2b;
+    color: #e6e6e6;
+    border: 2px solid #0a0a0a;
+    box-shadow:
+        inset 2px 2px 0 #424242,
+        inset -2px -2px 0 #161616;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    text-shadow: 1px 1px 0 #000000;
+}
+#mc-chat-toggle:hover,
+#mc-chat-toggle.active {
+    background: #263826;
+    border-color: #55aa55;
+    color: #ffffff;
+}
+#mc-chat-box {
+    display: none;
+    flex-direction: column;
+    position: fixed;
+    bottom: 84px;
+    left: 10px;
+    width: 320px;
+    max-width: calc(100vw - 20px);
+    height: 210px;
+    z-index: 9999;
+    background: rgba(20, 20, 20, 0.92);
+    border: 2px solid #0a0a0a;
+    box-shadow:
+        inset 2px 2px 0 #3a3a3a,
+        inset -2px -2px 0 #121212;
+}
+#mc-chat-box.open {
+    display: flex;
+}
+.mc-chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+    border-bottom: 2px solid #0a0a0a;
+    font-size: 11px;
+    font-weight: 700;
+    color: #a8a8a8;
+}
+.mc-chat-messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 8px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    line-height: 1.45;
+}
+.mc-chat-line {
+    margin-bottom: 2px;
+    word-break: break-word;
+}
+.mc-chat-sys {
+    color: #ffdd66;
+}
+.mc-chat-time {
+    color: #777777;
+    margin-right: 4px;
+}
+.mc-chat-empty {
+    color: #777777;
+    font-style: italic;
+}
+
+/* Right-click context menu */
+#mc-context-menu {
+    display: none;
+    flex-direction: column;
+    position: fixed;
+    z-index: 10005;
+    min-width: 180px;
+    background: #1e1e1e;
+    border: 2px solid #0a0a0a;
+    box-shadow:
+        inset 2px 2px 0 #3a3a3a,
+        inset -2px -2px 0 #121212;
+    padding: 4px;
+    gap: 2px;
+}
+.mc-ctx-item {
+    background: transparent;
+    color: #e6e6e6;
+    border: 1px solid transparent;
+    padding: 5px 8px;
+    text-align: left;
+    font-size: 12px;
+    cursor: pointer;
+    text-shadow: 1px 1px 0 #000000;
+}
+.mc-ctx-item:hover {
+    background: #2b2b2b;
+    border-color: #454545;
+    color: #ffffff;
+}
+
+/* Shared Waypoints */
+.mc-waypoint-wrapper {
+    background: transparent;
+    border: none;
+}
+.mc-waypoint-pin {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    transform: translate(-50%, -100%);
+    background: rgba(24, 24, 24, 0.92);
+    border: 2px solid #ffaa00;
+    padding: 2px 6px;
+    white-space: nowrap;
+    font-size: 11px;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 1px 1px 0 #000000;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+.mc-wp-popup {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 12px;
+    color: #111111;
+}
+.mc-wp-desc {
+    margin-top: 4px;
+    color: #444444;
+}
+
 /* Bottom-right mini scale bar */
 #mc-scale-bar {
     position: fixed;
@@ -249,6 +387,10 @@ div.leaflet-control-layers.coordinates {
     font-size: 13px;
     letter-spacing: 0.5px;
     text-shadow: 1px 1px 0 #000000;
+}
+.mc-header-btns {
+    display: flex;
+    gap: 4px;
 }
 .mc-icon-btn {
     width: 24px;
@@ -382,7 +524,8 @@ div.leaflet-control-layers.coordinates {
 /* Stats, Tools & Settings */
 #server-stats-content,
 #player-stats-content,
-.mc-measure-stats {
+.mc-measure-stats,
+.mc-admin-list {
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -393,6 +536,7 @@ div.leaflet-control-layers.coordinates {
 .mc-stat-row {
     display: flex;
     justify-content: space-between;
+    align-items: center;
     gap: 8px;
     padding: 3px 5px;
     background: #1f1f1f;
@@ -401,7 +545,8 @@ div.leaflet-control-layers.coordinates {
 .mc-stat-label {
     color: #9e9e9e;
 }
-.mc-tool-body {
+.mc-tool-body,
+.mc-admin-editor {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -421,6 +566,17 @@ div.leaflet-control-layers.coordinates {
     padding: 4px 6px;
     font-size: 12px;
     font-family: Consolas, "Courier New", monospace;
+    box-sizing: border-box;
+    width: 100%;
+}
+.mc-color-input {
+    width: 38px;
+    height: 28px;
+    padding: 0;
+    border: 2px solid #0a0a0a;
+    background: #111111;
+    cursor: pointer;
+    flex-shrink: 0;
 }
 .mc-btn {
     flex: 1;
@@ -444,6 +600,14 @@ div.leaflet-control-layers.coordinates {
     background: #263826;
     border-color: #55aa55;
     color: #ffffff;
+}
+.mc-mini-del {
+    background: #3a1a1a;
+    color: #ff6666;
+    border: 1px solid #662222;
+    cursor: pointer;
+    font-size: 10px;
+    padding: 1px 5px;
 }
 #settings-content {
     display: flex;

@@ -2,6 +2,7 @@ import { Fieldset } from "./util/Fieldset.js";
 import { S } from "./Squaremap.js";
 import { fetchJSON } from "./util/fetch.ts";
 import { MapTools } from "./MapTools.js";
+import { MapFeatures } from "./MapFeatures.js";
 
 const COMPACT_STORAGE_KEY = "squaremap_compact_nameplates";
 const AUTO_COMPACT_KEY = "squaremap_auto_compact_overlap";
@@ -64,6 +65,8 @@ class Sidebar {
     settings;
     /** @type {MapTools} */
     tools;
+    /** @type {MapFeatures} */
+    features;
     /** @type {number | null} */
     statsTimer;
     /** @type {string | null} */
@@ -115,18 +118,31 @@ class Sidebar {
 
         S.map.on("zoom zoomend", () => this.updateScaleBar());
 
-        // Header with settings gear button
+        // Header with Fullscreen + Settings buttons
         const header = document.createElement("div");
         header.className = "mc-sidebar-header";
         const titleSpan = document.createElement("span");
-        titleSpan.textContent = "SQUAREMAP";
+        titleSpan.textContent = "SQUAREMAP+";
+        const headerBtns = document.createElement("div");
+        headerBtns.className = "mc-header-btns";
+
+        const fsBtn = document.createElement("button");
+        fsBtn.type = "button";
+        fsBtn.className = "mc-icon-btn";
+        fsBtn.title = "Fullscreen (F)";
+        fsBtn.textContent = "⛶";
+        fsBtn.addEventListener("click", () => this.toggleFullscreen());
+
         const gearBtn = document.createElement("button");
         gearBtn.type = "button";
         gearBtn.className = "mc-icon-btn";
-        gearBtn.title = "Settings";
+        gearBtn.title = "Settings & Admin";
         gearBtn.textContent = "⚙";
+
+        headerBtns.appendChild(fsBtn);
+        headerBtns.appendChild(gearBtn);
         header.appendChild(titleSpan);
-        header.appendChild(gearBtn);
+        header.appendChild(headerBtns);
         this.sidebar.appendChild(header);
 
         // 3 clean tabs: Map, Tools, Stats
@@ -145,41 +161,30 @@ class Sidebar {
         const settingsPanel = document.createElement("div");
         settingsPanel.className = "mc-tab-panel";
 
-        const tabDefs = [
+        this.tabDefs = [
             { label: "Map", panel: mapPanel },
             { label: "Tools", panel: toolsPanel },
             { label: "Stats", panel: statsPanel },
         ];
+        this.allPanels = [mapPanel, toolsPanel, statsPanel, settingsPanel];
+        this.settingsPanel = settingsPanel;
+        this.gearBtn = gearBtn;
 
-        const allPanels = [mapPanel, toolsPanel, statsPanel, settingsPanel];
-
-        const tabButtons = tabDefs.map((def, idx) => {
+        this.tabButtons = this.tabDefs.map((def, idx) => {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = idx === 0 ? "mc-tab active" : "mc-tab";
             btn.textContent = def.label;
-            btn.addEventListener("click", () => {
-                tabButtons.forEach((b) => b.classList.remove("active"));
-                allPanels.forEach((p) => p.classList.remove("active"));
-                gearBtn.classList.remove("active");
-                btn.classList.add("active");
-                def.panel.classList.add("active");
-            });
+            btn.addEventListener("click", () => this.openTab(def.label));
             tabsBar.appendChild(btn);
             return btn;
         });
 
         gearBtn.addEventListener("click", () => {
-            const isSettingsOpen = settingsPanel.classList.contains("active");
-            tabButtons.forEach((b) => b.classList.remove("active"));
-            allPanels.forEach((p) => p.classList.remove("active"));
-            if (isSettingsOpen) {
-                gearBtn.classList.remove("active");
-                tabButtons[0].classList.add("active");
-                mapPanel.classList.add("active");
+            if (settingsPanel.classList.contains("active")) {
+                this.openTab("Map");
             } else {
-                gearBtn.classList.add("active");
-                settingsPanel.classList.add("active");
+                this.openSettings();
             }
         });
 
@@ -195,7 +200,7 @@ class Sidebar {
         // Tools tab
         this.tools = new MapTools(toolsPanel);
 
-        // Stats tab (Server + Player combined cleanly)
+        // Stats tab
         this.stats = new Fieldset("server-stats", "Server");
         const statsDiv = document.createElement("div");
         statsDiv.id = "server-stats-content";
@@ -219,53 +224,53 @@ class Sidebar {
         this.playerStats.element.appendChild(playerStatsDiv);
         statsPanel.appendChild(this.playerStats.element);
 
-        // Settings panel (opened via ⚙ button)
-        this.settings = new Fieldset("settings", "Settings");
+        // Features (Chat, Context Menu, Grid, Shared Waypoints + Admin Editor)
+        this.features = new MapFeatures(this);
+
+        // Settings panel
+        this.settings = new Fieldset("settings", "Settings & Layers");
         const settingsDiv = document.createElement("div");
         settingsDiv.id = "settings-content";
 
-        const autoCompactLabel = document.createElement("label");
-        const autoCompactBox = document.createElement("input");
-        autoCompactBox.type = "checkbox";
-        autoCompactBox.checked = this.autoCompactOverlap;
-        autoCompactBox.addEventListener("change", (e) => {
-            this.autoCompactOverlap = e.target.checked;
-            localStorage.setItem(AUTO_COMPACT_KEY, String(this.autoCompactOverlap));
+        const makeToggle = (labelText, checked, onChange) => {
+            const label = document.createElement("label");
+            const box = document.createElement("input");
+            box.type = "checkbox";
+            box.checked = checked;
+            box.addEventListener("change", (e) => onChange(e.target.checked));
+            label.appendChild(box);
+            label.appendChild(document.createTextNode(labelText));
+            settingsDiv.appendChild(label);
+        };
+
+        makeToggle("Auto-compact overlapping", this.autoCompactOverlap, (v) => {
+            this.autoCompactOverlap = v;
+            localStorage.setItem(AUTO_COMPACT_KEY, String(v));
             S.playerList?.updateOverlapCompact();
         });
-        autoCompactLabel.appendChild(autoCompactBox);
-        autoCompactLabel.appendChild(document.createTextNode("Auto-compact overlapping"));
-        settingsDiv.appendChild(autoCompactLabel);
 
-        const compactLabel = document.createElement("label");
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
         const savedCompact = localStorage.getItem(COMPACT_STORAGE_KEY) === "true";
-        checkbox.checked = savedCompact;
         document.body.classList.toggle("compact-nameplates", savedCompact);
-        checkbox.addEventListener("change", (e) => {
-            const enabled = e.target.checked;
-            document.body.classList.toggle("compact-nameplates", enabled);
-            localStorage.setItem(COMPACT_STORAGE_KEY, String(enabled));
+        makeToggle("Always compact (name only)", savedCompact, (v) => {
+            document.body.classList.toggle("compact-nameplates", v);
+            localStorage.setItem(COMPACT_STORAGE_KEY, String(v));
         });
-        compactLabel.appendChild(checkbox);
-        compactLabel.appendChild(document.createTextNode("Always compact (name only)"));
-        settingsDiv.appendChild(compactLabel);
 
-        const trailsLabel = document.createElement("label");
-        const trailsBox = document.createElement("input");
-        trailsBox.type = "checkbox";
-        trailsBox.checked = this.trailsEnabled;
-        trailsBox.addEventListener("change", (e) => {
-            this.trailsEnabled = e.target.checked;
-            localStorage.setItem(TRAILS_STORAGE_KEY, String(this.trailsEnabled));
-            if (!this.trailsEnabled) {
+        makeToggle("Player movement trails", this.trailsEnabled, (v) => {
+            this.trailsEnabled = v;
+            localStorage.setItem(TRAILS_STORAGE_KEY, String(v));
+            if (!v) {
                 S.playerList?.clearAllTrails();
             }
         });
-        trailsLabel.appendChild(trailsBox);
-        trailsLabel.appendChild(document.createTextNode("Player movement trails"));
-        settingsDiv.appendChild(trailsLabel);
+
+        makeToggle("Chunk / Region grid", this.features.gridEnabled, (v) => {
+            this.features.setGridEnabled(v);
+        });
+
+        makeToggle("Show shared waypoints", this.features.waypointsVisible, (v) => {
+            this.features.setWaypointsVisible(v);
+        });
 
         const intervalRow = document.createElement("div");
         intervalRow.className = "mc-setting-row";
@@ -273,35 +278,33 @@ class Sidebar {
         intervalLabel.textContent = "Player update rate";
         const select = document.createElement("select");
         select.className = "mc-select";
-        const options = [
+        [
             { value: 250, label: "250ms (Ultra)" },
             { value: 500, label: "500ms (Fast)" },
             { value: 1000, label: "1000ms (Normal)" },
             { value: 2000, label: "2000ms (Slow)" },
-        ];
-        options.forEach((opt) => {
+        ].forEach((opt) => {
             const o = document.createElement("option");
             o.value = String(opt.value);
             o.textContent = opt.label;
-            if (S.updateInterval === opt.value) {
-                o.selected = true;
-            }
+            if (S.updateInterval === opt.value) o.selected = true;
             select.appendChild(o);
         });
-        select.addEventListener("change", (e) => {
-            S.setUpdateInterval(Number(e.target.value));
-        });
+        select.addEventListener("change", (e) => S.setUpdateInterval(Number(e.target.value)));
         intervalRow.appendChild(intervalLabel);
         intervalRow.appendChild(select);
         settingsDiv.appendChild(intervalRow);
 
         const shortcutsHint = document.createElement("div");
         shortcutsHint.className = "mc-shortcuts-hint";
-        shortcutsHint.textContent = "Keys: M menu · R ruler · 1-3 worlds · Esc cancel";
+        shortcutsHint.textContent = "Keys: M menu · R ruler · F fullscreen · 1-3 worlds · Esc cancel";
         settingsDiv.appendChild(shortcutsHint);
 
         this.settings.element.appendChild(settingsDiv);
         settingsPanel.appendChild(this.settings.element);
+
+        // Admin Waypoint Editor inside Settings panel
+        this.features.buildAdminSection(settingsPanel);
 
         this.sidebar.appendChild(mapPanel);
         this.sidebar.appendChild(toolsPanel);
@@ -321,16 +324,16 @@ class Sidebar {
             }
             if (e.key === "m" || e.key === "M") {
                 this.show(!this.isOpen);
+            } else if (e.key === "f" || e.key === "F") {
+                this.toggleFullscreen();
             } else if (e.key === "r" || e.key === "R") {
                 this.tools.setMeasuring(!this.tools.measuring);
             } else if (e.key === "Escape") {
                 S.playerList?.followPlayerMarker(null);
-                if (this.tools.measuring) {
-                    this.tools.setMeasuring(false);
-                }
-                if (this.tools.pickingPortal) {
-                    this.tools.setPickingPortal(false);
-                }
+                if (this.tools.measuring) this.tools.setMeasuring(false);
+                if (this.tools.pickingPortal) this.tools.setPickingPortal(false);
+                if (this.features.pickingWaypoint) this.features.setPickingWaypoint(false);
+                this.features.hideContextMenu();
             } else if (e.key === "1" || e.key === "2" || e.key === "3") {
                 const idx = Number(e.key) - 1;
                 const worlds = S.worldList ? Array.from(S.worldList.worlds.values()) : [];
@@ -344,16 +347,37 @@ class Sidebar {
         };
         window.addEventListener("keydown", this.keyHandler);
     }
-    updateScaleBar() {
-        if (!S.scale) {
-            return;
+    openTab(label) {
+        this.show(true);
+        this.tabButtons.forEach((b) => b.classList.remove("active"));
+        this.allPanels.forEach((p) => p.classList.remove("active"));
+        this.gearBtn.classList.remove("active");
+        const idx = this.tabDefs.findIndex((d) => d.label === label);
+        if (idx >= 0) {
+            this.tabButtons[idx].classList.add("active");
+            this.tabDefs[idx].panel.classList.add("active");
         }
+    }
+    openSettings() {
+        this.show(true);
+        this.tabButtons.forEach((b) => b.classList.remove("active"));
+        this.allPanels.forEach((p) => p.classList.remove("active"));
+        this.gearBtn.classList.add("active");
+        this.settingsPanel.classList.add("active");
+    }
+    toggleFullscreen() {
+        if (!document.fullscreenElement) {
+            void document.documentElement.requestFullscreen?.();
+        } else {
+            void document.exitFullscreen?.();
+        }
+    }
+    updateScaleBar() {
+        if (!S.scale) return;
         const p1 = S.map.containerPointToLatLng([0, 0]);
         const p2 = S.map.containerPointToLatLng([100, 0]);
         const blocksPer100Px = Math.abs(S.toPoint(p2).x - S.toPoint(p1).x);
-        if (!blocksPer100Px || !Number.isFinite(blocksPer100Px)) {
-            return;
-        }
+        if (!blocksPer100Px || !Number.isFinite(blocksPer100Px)) return;
         const steps = [1, 2, 5, 10, 20, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000];
         let bestBlocks = steps[steps.length - 1];
         let bestWidth = 80;
@@ -367,12 +391,12 @@ class Sidebar {
         }
         this.scaleLine.style.width = `${bestWidth}px`;
         this.scaleLabel.textContent = `${bestBlocks} blocks`;
+        this.features?.renderWaypoints();
+        this.features?.redrawGrid();
     }
     refreshStats(container, playerSelect, playerStatsDiv) {
         void fetchJSON("tiles/stats.json").then((json) => {
-            if (!json) {
-                return;
-            }
+            if (!json) return;
             this.lastStatsJson = json;
             const tpsColor = json.tps >= 19 ? "#55ff55" : json.tps >= 15 ? "#ffaa00" : "#ff5555";
             const curWorldName = S.worldList?.curWorld?.name;
@@ -411,9 +435,7 @@ class Sidebar {
             const opt = document.createElement("option");
             opt.value = uuid;
             opt.textContent = players[uuid].name;
-            if (uuid === this.selectedPlayerUuid) {
-                opt.selected = true;
-            }
+            if (uuid === this.selectedPlayerUuid) opt.selected = true;
             selectEl.appendChild(opt);
         });
     }
@@ -446,6 +468,7 @@ class Sidebar {
         if (this.keyHandler) {
             window.removeEventListener("keydown", this.keyHandler);
         }
+        this.features?.remove();
         this.scaleBar.remove();
         this.toggleButton.remove();
         this.sidebar.remove();
