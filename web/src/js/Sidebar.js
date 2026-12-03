@@ -39,6 +39,8 @@ class Sidebar {
     sidebar;
     /** @type {HTMLButtonElement} */
     toggleButton;
+    /** @type {HTMLButtonElement} */
+    gearBtn;
     /** @type {HTMLDivElement} */
     scaleBar;
     /** @type {HTMLDivElement} */
@@ -84,24 +86,46 @@ class Sidebar {
         this.autoCompactOverlap = localStorage.getItem(AUTO_COMPACT_KEY) !== "false";
         this.trailsEnabled = localStorage.getItem(TRAILS_STORAGE_KEY) === "true";
 
+        // Top-right menu button (always opens on Map tab, never stuck on Settings)
         this.toggleButton = document.createElement("button");
         this.toggleButton.id = "sidebar-toggle";
         this.toggleButton.type = "button";
         this.toggleButton.title = "Toggle menu (M)";
         this.toggleButton.addEventListener("click", (e) => {
             e.stopPropagation();
-            this.show(!this.isOpen);
+            if (this.isOpen) {
+                this.show(false);
+            } else {
+                this.openTab("Map");
+            }
+        });
+
+        // Single prominent top-right Settings button (toggles Settings directly)
+        this.gearBtn = document.createElement("button");
+        this.gearBtn.id = "mc-settings-fab";
+        this.gearBtn.type = "button";
+        this.gearBtn.title = "Settings & Admin";
+        this.gearBtn.textContent = "⚙";
+        this.gearBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (this.isOpen && this.settingsPanel.classList.contains("active")) {
+                this.show(false);
+            } else {
+                this.openSettings();
+            }
         });
 
         if (!show) {
             this.sidebar.style.display = "none";
             this.toggleButton.style.display = "none";
+            this.gearBtn.style.display = "none";
         }
 
         this.sidebar.addEventListener("click", (e) => {
             e.stopPropagation();
         });
 
+        document.body.appendChild(this.gearBtn);
         document.body.appendChild(this.toggleButton);
         document.body.appendChild(this.sidebar);
 
@@ -118,7 +142,7 @@ class Sidebar {
 
         S.map.on("zoom zoomend", () => this.updateScaleBar());
 
-        // Header with Fullscreen + Settings buttons
+        // Clean header with Fullscreen button only (Settings & Close are top-right)
         const header = document.createElement("div");
         header.className = "mc-sidebar-header";
         const titleSpan = document.createElement("span");
@@ -133,14 +157,7 @@ class Sidebar {
         fsBtn.textContent = "⛶";
         fsBtn.addEventListener("click", () => this.toggleFullscreen());
 
-        const gearBtn = document.createElement("button");
-        gearBtn.type = "button";
-        gearBtn.className = "mc-icon-btn";
-        gearBtn.title = "Settings & Admin";
-        gearBtn.textContent = "⚙";
-
         headerBtns.appendChild(fsBtn);
-        headerBtns.appendChild(gearBtn);
         header.appendChild(titleSpan);
         header.appendChild(headerBtns);
         this.sidebar.appendChild(header);
@@ -168,7 +185,6 @@ class Sidebar {
         ];
         this.allPanels = [mapPanel, toolsPanel, statsPanel, settingsPanel];
         this.settingsPanel = settingsPanel;
-        this.gearBtn = gearBtn;
 
         this.tabButtons = this.tabDefs.map((def, idx) => {
             const btn = document.createElement("button");
@@ -178,14 +194,6 @@ class Sidebar {
             btn.addEventListener("click", () => this.openTab(def.label));
             tabsBar.appendChild(btn);
             return btn;
-        });
-
-        gearBtn.addEventListener("click", () => {
-            if (settingsPanel.classList.contains("active")) {
-                this.openTab("Map");
-            } else {
-                this.openSettings();
-            }
         });
 
         this.sidebar.appendChild(tabsBar);
@@ -323,7 +331,11 @@ class Sidebar {
                 return;
             }
             if (e.key === "m" || e.key === "M") {
-                this.show(!this.isOpen);
+                if (this.isOpen) {
+                    this.show(false);
+                } else {
+                    this.openTab("Map");
+                }
             } else if (e.key === "f" || e.key === "F") {
                 this.toggleFullscreen();
             } else if (e.key === "r" || e.key === "R") {
@@ -459,6 +471,9 @@ class Sidebar {
         this.isOpen = show;
         this.sidebar.className = show ? "show" : "";
         this.toggleButton.textContent = show ? "✕" : "☰";
+        if (!show) {
+            this.gearBtn.classList.remove("active");
+        }
     }
     remove() {
         if (this.statsTimer != null) {
@@ -470,6 +485,7 @@ class Sidebar {
         }
         this.features?.remove();
         this.scaleBar.remove();
+        this.gearBtn.remove();
         this.toggleButton.remove();
         this.sidebar.remove();
     }

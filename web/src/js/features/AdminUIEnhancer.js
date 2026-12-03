@@ -19,7 +19,6 @@ export class AdminUIEnhancer {
         this.initWaypointIconPreview();
         this.initAdminLayoutOrganization();
         this.initWaypointListIcons();
-        this.initSettingsFab();
     }
 
     initWaypointIconPreview() {
@@ -157,32 +156,5 @@ export class AdminUIEnhancer {
         const obs = new MutationObserver(() => decorate());
         obs.observe(list, { childList: true });
         decorate();
-    }
-
-    // Quick-access Settings button shown ONLY when the sidebar is closed (no duplicate icon)
-    initSettingsFab() {
-        if (document.getElementById("mc-settings-fab")) {
-            return;
-        }
-        const fab = document.createElement("button");
-        fab.id = "mc-settings-fab";
-        fab.type = "button";
-        fab.title = "Settings & Layers";
-        fab.textContent = "⚙";
-        fab.addEventListener("click", (e) => {
-            e.stopPropagation();
-            S.sidebar?.openSettings?.();
-        });
-        document.body.appendChild(fab);
-
-        const sidebar = document.getElementById("sidebar");
-        if (sidebar) {
-            const syncFab = () => {
-                fab.style.display = sidebar.classList.contains("show") ? "none" : "flex";
-            };
-            const obs = new MutationObserver(syncFab);
-            obs.observe(sidebar, { attributes: true, attributeFilter: ["class"] });
-            syncFab();
-        }
     }
 }

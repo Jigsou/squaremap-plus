@@ -2,8 +2,8 @@ import L from "leaflet";
 import { S } from "../Squaremap.js";
 
 /**
- * Dynamically adjusts the map's minZoom based on the world's rendered/border bounds
- * so users cannot zoom out past the point where the entire map already fits on screen.
+ * Dynamically prevents zooming out further once the entire rendered map
+ * (World Border or loaded tiles) already fits inside the viewport.
  */
 export class DynamicMinZoom {
     constructor() {
@@ -13,22 +13,22 @@ export class DynamicMinZoom {
     }
 
     init() {
-        window.addEventListener("resize", () => this.scheduleUpdate());
-        S.map.on("layeradd", () => this.scheduleUpdate());
+        window.addEventListener("resize", () => this.scheduleUpdate(150));
+        S.map.on("zoomend moveend layeradd", () => this.scheduleUpdate(200));
 
-        // Check periodically for world changes without heavy overhead
         window.setInterval(() => {
             const cur = S.worldList?.curWorld?.name || null;
             if (cur && cur !== this.lastWorld) {
                 this.lastWorld = cur;
-                this.scheduleUpdate(400);
+                S.map.setMinZoom(0);
+                this.scheduleUpdate(600);
             }
         }, 1000);
 
-        this.scheduleUpdate(600);
+        this.scheduleUpdate(700);
     }
 
-    scheduleUpdate(delayMs = 150) {
+    scheduleUpdate(delayMs = 200) {
         if (this.timer != null) {
             window.clearTimeout(this.timer);
         }
@@ -38,45 +38,76 @@ export class DynamicMinZoom {
         }, delayMs);
     }
 
-    computeWorldBounds() {
-        // 1. Prefer World Border / polygon layer bounds if present on the map
-        let combined = null;
-        S.map.eachLayer((layer) => {
-            if (layer instanceof L.Rectangle || layer instanceof L.Polygon) {
-                if (typeof layer.getBounds === "function") {
-                    const b = layer.getBounds();
-                    if (b && b.isValid()) {
-                        combined = combined ? combined.extend(b) : L.latLngBounds(b.getSouthWest(), b.getNorthEast());
-                    }
-                }
-            }
-        });
-        if (combined && combined.isValid()) {
-            return combined;
+    collectVectorBounds(layer, acc) {
+        if (!layer) return acc;
+        if (typeof layer.eachLayer === "function") {
+            layer.eachLayer((child) => {
+                acc = this.collectVectorBounds(child, acc);
+            });
+            return acc;
         }
+        if (
+            (layer instanceof L.Rectangle ||
+                layer instanceof L.Polygon ||
+                layer instanceof L.Polyline) &&
+            typeof layer.getBounds === "function"
+        ) {
+            const b = layer.getBounds();
+            if (b && b.isValid()) {
+                return acc
+                    ? acc.extend(b)
+                    : L.latLngBounds(b.getSouthWest(), b.getNorthEast());
+            }
+        }
+        return acc;
+    }
 
-        // 2. Fallback to tile layer bounds if configured
-        const curWorld = S.worldList?.curWorld;
-        if (curWorld?.mapLayer?.options?.bounds) {
-            const b = L.latLngBounds(curWorld.mapLayer.options.bounds);
-            if (b.isValid()) {
-                return b;
-            }
+    computeLoadedTilesBounds() {
+        const imgs = Array.from(
+            document.querySelectorAll("#map .leaflet-tile-pane img.leaflet-tile"),
+        ).filter((img) => img.complete && img.naturalWidth > 0);
+        if (imgs.length === 0) {
+            return null;
         }
-        return null;
+        const mapRect = S.map.getContainer().getBoundingClientRect();
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        imgs.forEach((img) => {
+            const r = img.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) return;
+            minX = Math.min(minX, r.left - mapRect.left);
+            minY = Math.min(minY, r.top - mapRect.top);
+            maxX = Math.max(maxX, r.right - mapRect.left);
+            maxY = Math.max(maxY, r.bottom - mapRect.top);
+        });
+        if (!Number.isFinite(minX)) {
+            return null;
+        }
+        const nw = S.map.containerPointToLatLng([minX, minY]);
+        const se = S.map.containerPointToLatLng([maxX, maxY]);
+        return L.latLngBounds(nw, se);
     }
 
     updateMinZoom() {
-        const bounds = this.computeWorldBounds();
-        if (!bounds) {
+        let bounds = null;
+        S.map.eachLayer((layer) => {
+            bounds = this.collectVectorBounds(layer, bounds);
+        });
+        if (!bounds || !bounds.isValid()) {
+            bounds = this.computeLoadedTilesBounds();
+        }
+        if (!bounds || !bounds.isValid()) {
             return;
         }
+
         const fitZoom = S.map.getBoundsZoom(bounds, false);
         if (!Number.isFinite(fitZoom)) {
             return;
         }
         const maxZoom = S.map.getMaxZoom();
-        const clampedMin = Math.max(0, Math.min(maxZoom, Math.floor(fitZoom)));
+        const clampedMin = Math.max(0, Math.min(maxZoom, Math.ceil(fitZoom)));
         if (S.map.getMinZoom() !== clampedMin) {
             S.map.setMinZoom(clampedMin);
         }
