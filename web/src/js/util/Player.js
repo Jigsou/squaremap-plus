@@ -4,6 +4,7 @@ import L from "leaflet";
 const AFK_THRESHOLD_MS = 5 * 60 * 1000;
 const MAX_TRAIL_POINTS = 120;
 const TELEPORT_SNAP_BLOCKS = 128;
+const MOVE_ANIM_DURATION_MS = 220;
 
 function formatSessionDuration(seconds) {
     if (seconds == null || seconds < 0) {
@@ -124,8 +125,6 @@ class Player {
             return;
         }
 
-        const intervalTicks = S.worldList.curWorld?.player_tracker?.update_interval ?? 1;
-        const duration = Math.min(1200, Math.max(300, intervalTicks * 950));
         const startTime = performance.now();
 
         const step = (now) => {
@@ -133,14 +132,15 @@ class Player {
                 this.moveAnimFrame = null;
                 return;
             }
-            const t = Math.min(1, (now - startTime) / duration);
+            const rawT = Math.min(1, (now - startTime) / MOVE_ANIM_DURATION_MS);
+            const t = 1 - (1 - rawT) * (1 - rawT);
             const lat = startLatLng.lat + (targetLatLng.lat - startLatLng.lat) * t;
             const lng = startLatLng.lng + (targetLatLng.lng - startLatLng.lng) * t;
             this.marker.setLatLng([lat, lng]);
             if (Math.abs(angleDiff) >= 0.5) {
                 this.marker.setRotationAngle(startAngle + angleDiff * t);
             }
-            if (t < 1) {
+            if (rawT < 1) {
                 this.moveAnimFrame = requestAnimationFrame(step);
             } else {
                 this.moveAnimFrame = null;
@@ -171,9 +171,13 @@ class Player {
                 rotationAngle: angle,
             });
             this.marker.on("click", (e) => {
+                L.DomEvent.stopPropagation(e);
                 if (S.sidebar?.tools && (S.sidebar.tools.measuring || S.sidebar.tools.pickingPortal)) {
-                    L.DomEvent.stopPropagation(e);
                     S.sidebar.tools.onMapClick({ latlng: this.marker.getLatLng() });
+                    return;
+                }
+                if (S.playerList.showPlayer(this.uuid)) {
+                    S.playerList.followPlayerMarker(this.uuid);
                 }
             });
             if (world.player_tracker.nameplates.enabled) {
