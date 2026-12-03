@@ -6,8 +6,10 @@ class MapTools {
     measuring;
     /** @type {boolean} */
     pickingPortal;
+    /** @type {{x: number, z: number, latlng: L.LatLng}[][]} */
+    measureSegments;
     /** @type {{x: number, z: number, latlng: L.LatLng}[]} */
-    measurePoints;
+    currentSegment;
     /** @type {L.LayerGroup} */
     measureLayer;
     /** @type {L.Polyline | null} */
@@ -30,7 +32,8 @@ class MapTools {
     constructor(container) {
         this.measuring = false;
         this.pickingPortal = false;
-        this.measurePoints = [];
+        this.measureSegments = [];
+        this.currentSegment = [];
         this.measureLayer = L.layerGroup().addTo(S.map);
         this.previewLine = null;
 
@@ -52,7 +55,9 @@ class MapTools {
 
         this.dirSelect = document.createElement("select");
         this.dirSelect.className = "mc-select";
-        this.dirSelect.innerHTML = '<option value="ow_to_nether">Overworld -> Nether (/8)</option>' + '<option value="nether_to_ow">Nether -> Overworld (x8)</option>';
+        this.dirSelect.innerHTML =
+            '<option value="ow_to_nether">Overworld -> Nether (/8)</option>' +
+            '<option value="nether_to_ow">Nether -> Overworld (x8)</option>';
         this.dirSelect.addEventListener("change", () => this.updatePortalCalc());
         body.appendChild(this.dirSelect);
 
@@ -144,7 +149,8 @@ class MapTools {
 
         this.measureOutput = document.createElement("div");
         this.measureOutput.className = "mc-measure-stats";
-        this.measureOutput.innerHTML = '<div class="mc-stat-row"><span class="mc-stat-label">Distance</span><span>0 blocks</span></div>';
+        this.measureOutput.innerHTML =
+            '<div class="mc-stat-row"><span class="mc-stat-label">Distance</span><span>0 blocks</span></div>';
         body.appendChild(this.measureOutput);
 
         fs.appendChild(body);
@@ -162,19 +168,29 @@ class MapTools {
     }
 
     setMeasuring(active) {
-        this.measuring = active;
-        if (active && this.pickingPortal) {
-            this.setPickingPortal(false);
-        }
-        if (!active) {
-            this.clearPreviewLine();
-            if (this.measurePoints.length > 0) {
-                this.renderMeasureStats(null);
+        if (active) {
+            if (this.pickingPortal) {
+                this.setPickingPortal(false);
             }
+            // Start a fresh segment while keeping previous segments drawn
+            if (this.currentSegment.length > 0) {
+                this.measureSegments.push(this.currentSegment);
+                this.currentSegment = [];
+            }
+            this.measuring = true;
+        } else {
+            // Detach cursor preview line while keeping all drawn segments intact
+            if (this.currentSegment.length > 0) {
+                this.measureSegments.push(this.currentSegment);
+                this.currentSegment = [];
+            }
+            this.measuring = false;
+            this.clearPreviewLine();
+            this.renderMeasureStats(null);
         }
-        this.measureBtn.classList.toggle("active", active);
-        this.measureBtn.textContent = active ? "Stop Measuring" : "Start Measuring";
-        S.map.getContainer().style.cursor = active ? "crosshair" : "";
+        this.measureBtn.classList.toggle("active", this.measuring);
+        this.measureBtn.textContent = this.measuring ? "Stop (Esc)" : "Start Measuring";
+        S.map.getContainer().style.cursor = this.measuring ? "crosshair" : "";
     }
 
     clearPreviewLine() {
@@ -185,10 +201,12 @@ class MapTools {
     }
 
     clearMeasure() {
-        this.measurePoints = [];
+        this.measureSegments = [];
+        this.currentSegment = [];
         this.measureLayer.clearLayers();
         this.clearPreviewLine();
-        this.measureOutput.innerHTML = '<div class="mc-stat-row"><span class="mc-stat-label">Distance</span><span>0 blocks</span></div>';
+        this.measureOutput.innerHTML =
+            '<div class="mc-stat-row"><span class="mc-stat-label">Distance</span><span>0 blocks</span></div>';
     }
 
     computePortal() {
@@ -213,10 +231,10 @@ class MapTools {
     }
 
     onMouseMove(e) {
-        if (!this.measuring || this.measurePoints.length === 0) {
+        if (!this.measuring || this.currentSegment.length === 0) {
             return;
         }
-        const last = this.measurePoints[this.measurePoints.length - 1];
+        const last = this.currentSegment[this.currentSegment.length - 1];
         const latlngs = [last.latlng, e.latlng];
         if (this.previewLine == null) {
             this.previewLine = L.polyline(latlngs, {
@@ -247,57 +265,65 @@ class MapTools {
         }
 
         if (this.measuring) {
-            this.measurePoints.push({ x, z, latlng: e.latlng });
+            this.currentSegment.push({ x, z, latlng: e.latlng });
             this.redrawMeasure();
         }
     }
 
+    getAllSegments() {
+        return this.currentSegment.length > 0 ? [...this.measureSegments, this.currentSegment] : this.measureSegments;
+    }
+
     redrawMeasure() {
         this.measureLayer.clearLayers();
-        const latlngs = this.measurePoints.map((p) => p.latlng);
+        const allSegments = this.getAllSegments();
 
-        if (latlngs.length >= 2) {
-            // Crisp Minecraft double-stroke line (dark border + bright gold core)
-            L.polyline(latlngs, {
-                color: "#0a0a0a",
-                weight: 5,
-                opacity: 0.85,
-                lineJoin: "round",
-                interactive: false,
-            }).addTo(this.measureLayer);
-            L.polyline(latlngs, {
-                color: "#ffaa00",
-                weight: 2.5,
-                opacity: 1,
-                lineJoin: "round",
-                interactive: false,
-            }).addTo(this.measureLayer);
-        }
-
-        this.measurePoints.forEach((p, idx) => {
-            L.circleMarker(p.latlng, {
-                radius: 4.5,
-                color: "#0a0a0a",
-                weight: 2,
-                fillColor: idx === 0 ? "#55ff55" : "#ffaa00",
-                fillOpacity: 1,
-            })
-                .bindTooltip(`#${idx + 1} (${p.x}, ${p.z})`, { direction: "top" })
-                .addTo(this.measureLayer);
+        allSegments.forEach((seg) => {
+            const latlngs = seg.map((p) => p.latlng);
+            if (latlngs.length >= 2) {
+                L.polyline(latlngs, {
+                    color: "#0a0a0a",
+                    weight: 5,
+                    opacity: 0.85,
+                    lineJoin: "round",
+                    interactive: false,
+                }).addTo(this.measureLayer);
+                L.polyline(latlngs, {
+                    color: "#ffaa00",
+                    weight: 2.5,
+                    opacity: 1,
+                    lineJoin: "round",
+                    interactive: false,
+                }).addTo(this.measureLayer);
+            }
+            seg.forEach((p, idx) => {
+                L.circleMarker(p.latlng, {
+                    radius: 4.5,
+                    color: "#0a0a0a",
+                    weight: 2,
+                    fillColor: idx === 0 ? "#55ff55" : "#ffaa00",
+                    fillOpacity: 1,
+                })
+                    .bindTooltip(`#${idx + 1} (${p.x}, ${p.z})`, { direction: "top" })
+                    .addTo(this.measureLayer);
+            });
         });
 
         this.renderMeasureStats(null);
     }
 
     renderMeasureStats(cursorPt) {
+        const allSegments = this.getAllSegments();
         let totalBlocks = 0;
-        for (let i = 1; i < this.measurePoints.length; i++) {
-            const dx = this.measurePoints[i].x - this.measurePoints[i - 1].x;
-            const dz = this.measurePoints[i].z - this.measurePoints[i - 1].z;
-            totalBlocks += Math.hypot(dx, dz);
-        }
-        if (cursorPt && this.measurePoints.length > 0) {
-            const last = this.measurePoints[this.measurePoints.length - 1];
+        let totalPoints = 0;
+        allSegments.forEach((seg) => {
+            totalPoints += seg.length;
+            for (let i = 1; i < seg.length; i++) {
+                totalBlocks += Math.hypot(seg[i].x - seg[i - 1].x, seg[i].z - seg[i - 1].z);
+            }
+        });
+        if (cursorPt && this.currentSegment.length > 0) {
+            const last = this.currentSegment[this.currentSegment.length - 1];
             totalBlocks += Math.hypot(cursorPt.x - last.x, cursorPt.z - last.z);
         }
 
@@ -310,7 +336,7 @@ class MapTools {
         const fmtTime = (s) => (s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`);
 
         this.measureOutput.innerHTML = `
-            <div class="mc-stat-row"><span class="mc-stat-label">Points</span><span>${this.measurePoints.length}</span></div>
+            <div class="mc-stat-row"><span class="mc-stat-label">Points</span><span>${totalPoints}</span></div>
             <div class="mc-stat-row"><span class="mc-stat-label">Distance</span><strong>${rounded} blocks</strong></div>
             <div class="mc-stat-row"><span class="mc-stat-label">Nether (/8)</span><span>${netherBlocks} blocks</span></div>
             <div class="mc-stat-row"><span class="mc-stat-label">Walk / Sprint</span><span>${fmtTime(walkSec)} / ${fmtTime(sprintSec)}</span></div>

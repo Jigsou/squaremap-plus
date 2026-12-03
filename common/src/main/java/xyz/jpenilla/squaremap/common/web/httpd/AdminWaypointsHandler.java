@@ -66,6 +66,10 @@ public final class AdminWaypointsHandler {
             this.handleAuth(exchange);
             return true;
         }
+        if (path.equals("/api/admin/password") && exchange.getRequestMethod().equals(Methods.POST)) {
+            this.handleChangePassword(exchange);
+            return true;
+        }
         if (path.equals("/api/waypoints") && exchange.getRequestMethod().equals(Methods.POST)) {
             this.handleSaveWaypoints(exchange);
             return true;
@@ -91,12 +95,40 @@ public final class AdminWaypointsHandler {
     private void handleAuth(final HttpServerExchange exchange) {
         exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, "application/json; charset=utf-8");
         if (this.isAuthorized(exchange)) {
+            final boolean isDefault = this.readPassword().equals(DEFAULT_PASSWORD);
             exchange.setStatusCode(200);
-            exchange.getResponseSender().send("{\"ok\":true}");
+            exchange.getResponseSender().send("{\"ok\":true,\"isDefault\":" + isDefault + "}");
         } else {
             exchange.setStatusCode(401);
             exchange.getResponseSender().send("{\"ok\":false,\"error\":\"Invalid password\"}");
         }
+    }
+
+    private void handleChangePassword(final HttpServerExchange exchange) {
+        exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, "application/json; charset=utf-8");
+        if (!this.isAuthorized(exchange)) {
+            exchange.setStatusCode(401);
+            exchange.getResponseSender().send("{\"ok\":false,\"error\":\"Unauthorized\"}");
+            return;
+        }
+        exchange.getRequestReceiver().receiveFullString((ex, body) -> {
+            try {
+                final String newPwd = body == null ? "" : body.trim();
+                if (newPwd.length() < 3) {
+                    ex.setStatusCode(400);
+                    ex.getResponseSender().send("{\"ok\":false,\"error\":\"Password too short (min 3 chars)\"}");
+                    return;
+                }
+                Files.createDirectories(this.passwordFile.getParent());
+                Files.writeString(this.passwordFile, newPwd + "\n", StandardCharsets.UTF_8);
+                ex.setStatusCode(200);
+                ex.getResponseSender().send("{\"ok\":true}");
+            } catch (final IOException e) {
+                Logging.logger().warn("Failed to update admin-password.txt", e);
+                ex.setStatusCode(500);
+                ex.getResponseSender().send("{\"ok\":false,\"error\":\"IO error\"}");
+            }
+        }, StandardCharsets.UTF_8);
     }
 
     private void handleSaveWaypoints(final HttpServerExchange exchange) {

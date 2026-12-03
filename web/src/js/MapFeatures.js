@@ -5,18 +5,64 @@ import { fetchJSON } from "./util/fetch.ts";
 const GRID_STORAGE_KEY = "squaremap_chunk_grid";
 const WAYPOINTS_VISIBLE_KEY = "squaremap_waypoints_visible";
 
+// Crisp pixel-art SVG icons (12x12 grid, Minecraft aesthetic, no emojis)
 const WAYPOINT_ICONS = [
-    { value: "★", label: "★ Star" },
-    { value: "🏠", label: "🏠 Base" },
-    { value: "🌾", label: "🌾 Farm" },
-    { value: "🟣", label: "🟣 Portal" },
-    { value: "🏰", label: "🏰 Fortress" },
-    { value: "⚔", label: "⚔ Arena / Boss" },
-    { value: "📦", label: "📦 Storage" },
-    { value: "⚓", label: "⚓ Spawn" },
-    { value: "💎", label: "💎 Mine / Shop" },
-    { value: "📍", label: "📍 Pin" },
+    {
+        id: "star",
+        label: "Star",
+        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M5 1h2v3h3v2H8v1h1v3H7V8H5v2H3V7h1V6H2V4h3z"/></svg>',
+    },
+    {
+        id: "base",
+        label: "Base",
+        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M5 1h2v1h1v1h1v1h1v1h1v1H9v5H7V8H5v3H3V6H1V5h1V4h1V3h1V2h1z"/></svg>',
+    },
+    {
+        id: "portal",
+        label: "Portal",
+        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M2 1h8v10H2V1zm2 2v6h4V3H4z"/></svg>',
+    },
+    {
+        id: "farm",
+        label: "Farm",
+        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M5 1h2v3H5V1zM2 4h3v2H2V4zm5 0h3v2H7V4zM5 6h2v5H5V6z"/></svg>',
+    },
+    {
+        id: "fortress",
+        label: "Fortress",
+        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M1 2h2v2h2V2h2v2h2V2h2v9H7V8H5v3H1V2z"/></svg>',
+    },
+    {
+        id: "sword",
+        label: "Combat",
+        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M9 1h2v2h-1v1H9v1H8v1H7v1H6v1h1v1H6v1H5V9H4v1H3v1H1V9h1V8h1V7H2V6h1V5h1v1h1V5h1V4h1V3h1V2h1V1z"/></svg>',
+    },
+    {
+        id: "chest",
+        label: "Storage",
+        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M1 3h10v7H1V3zm1 1v2h3V5h2v1h3V4H2zm0 3v2h8V7H7v1H5V7H2z"/></svg>',
+    },
+    {
+        id: "spawn",
+        label: "Spawn",
+        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M5 1h2v2h2v2h2v2H9v2H7v2H5V9H3V7H1V5h2V3h2V1zm0 4v2h2V5H5z"/></svg>',
+    },
+    {
+        id: "diamond",
+        label: "Mine / Shop",
+        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M4 2h4v1h1v1h1v2H9v1H8v1H7v1H5V8H4V7H3V6H2V4h1V3h1V2z"/></svg>',
+    },
+    {
+        id: "pin",
+        label: "Marker",
+        svg: '<svg viewBox="0 0 12 12" shape-rendering="crispEdges"><path fill="currentColor" d="M4 1h4v1h1v4H8v1H7v2H6v2H5V9H4V7H3V6H2V2h1V1h1zm1 2v2h2V3H5z"/></svg>',
+    },
 ];
+
+function getIconSvg(iconId) {
+    const found = WAYPOINT_ICONS.find((ic) => ic.id === iconId);
+    return found ? found.svg : WAYPOINT_ICONS[0].svg;
+}
 
 function escapeHtml(str) {
     return String(str ?? "")
@@ -61,7 +107,13 @@ class MapFeatures {
         S.map.on("contextmenu", (e) => {
             e.originalEvent.preventDefault();
             const pt = S.toPoint(e.latlng);
-            this.showContextMenu(e.originalEvent.clientX, e.originalEvent.clientY, Math.floor(pt.x), Math.floor(pt.y), e.latlng);
+            this.showContextMenu(
+                e.originalEvent.clientX,
+                e.originalEvent.clientY,
+                Math.floor(pt.x),
+                Math.floor(pt.y),
+                e.latlng,
+            );
         });
         document.addEventListener("click", () => this.hideContextMenu());
 
@@ -123,7 +175,8 @@ class MapFeatures {
                 this.chatMessages.innerHTML = '<div class="mc-chat-empty">No recent messages</div>';
                 return;
             }
-            const wasAtBottom = this.chatMessages.scrollHeight - this.chatMessages.scrollTop - this.chatMessages.clientHeight < 24;
+            const wasAtBottom =
+                this.chatMessages.scrollHeight - this.chatMessages.scrollTop - this.chatMessages.clientHeight < 24;
             this.chatMessages.innerHTML = json.messages
                 .map((m) => {
                     const t = formatChatTime(m.time);
@@ -169,7 +222,6 @@ class MapFeatures {
             {
                 label: "Measure from here",
                 action: () => {
-                    this.sidebar.tools.clearMeasure();
                     this.sidebar.tools.setMeasuring(true);
                     this.sidebar.tools.onMapClick({ latlng });
                     this.sidebar.openTab("Tools");
@@ -240,7 +292,6 @@ class MapFeatures {
 
         const zoom = S.map.getZoom();
 
-        // Region grid (512x512)
         const rStartX = Math.floor(minX / 512) * 512;
         const rEndX = Math.ceil(maxX / 512) * 512;
         const rStartZ = Math.floor(minZ / 512) * 512;
@@ -265,7 +316,6 @@ class MapFeatures {
             }
         }
 
-        // Chunk grid (16x16) when zoomed in close
         if (zoom >= 2) {
             const cStartX = Math.floor(minX / 16) * 16;
             const cEndX = Math.ceil(maxX / 16) * 16;
@@ -294,7 +344,7 @@ class MapFeatures {
         }
     }
 
-    // --- Shared Waypoints ---
+    // --- Shared Waypoints (Compact icon box, expands on hover) ---
     setWaypointsVisible(visible) {
         this.waypointsVisible = visible;
         localStorage.setItem(WAYPOINTS_VISIBLE_KEY, String(visible));
@@ -327,16 +377,16 @@ class MapFeatures {
             .forEach((wp) => {
                 const latlng = S.toLatLng(Number(wp.x), Number(wp.z));
                 const color = wp.color || "#ffaa00";
-                const iconChar = wp.icon || "★";
+                const svg = getIconSvg(wp.icon);
                 const icon = L.divIcon({
                     className: "mc-waypoint-wrapper",
-                    html: `<div class="mc-waypoint-pin" style="border-color:${escapeHtml(color)}"><span class="mc-wp-icon" style="color:${escapeHtml(color)}">${escapeHtml(iconChar)}</span><span class="mc-wp-name">${escapeHtml(wp.name)}</span></div>`,
+                    html: `<div class="mc-waypoint-pin" style="border-color:${escapeHtml(color)}"><span class="mc-wp-icon" style="color:${escapeHtml(color)}">${svg}</span><span class="mc-wp-name">${escapeHtml(wp.name)}</span></div>`,
                     iconSize: [0, 0],
                     iconAnchor: [0, 0],
                 });
                 const popupHtml = `
                     <div class="mc-wp-popup">
-                        <strong>${escapeHtml(iconChar)} ${escapeHtml(wp.name)}</strong>
+                        <strong>${escapeHtml(wp.name)}</strong>
                         <div>X: ${wp.x}, Z: ${wp.z}</div>
                         ${wp.description ? `<div class="mc-wp-desc">${escapeHtml(wp.description)}</div>` : ""}
                     </div>
@@ -345,7 +395,7 @@ class MapFeatures {
             });
     }
 
-    // --- Admin Waypoint Editor (mounted in Settings panel) ---
+    // --- Admin Waypoint Editor (compact unlock + password change + editor) ---
     buildAdminSection(parent) {
         const fs = document.createElement("fieldset");
         const legend = document.createElement("legend");
@@ -355,36 +405,46 @@ class MapFeatures {
         const body = document.createElement("div");
         body.className = "mc-tool-body";
 
+        // Compact inline unlock row
         this.adminAuthBox = document.createElement("div");
         this.adminAuthBox.className = "mc-tool-body";
 
+        const authRow = document.createElement("div");
+        authRow.className = "mc-input-row";
+
         const passInput = document.createElement("input");
         passInput.type = "password";
-        passInput.placeholder = "Admin password";
+        passInput.placeholder = "Password";
         passInput.className = "mc-input";
-
-        const authStatus = document.createElement("div");
-        authStatus.className = "mc-shortcuts-hint";
-        authStatus.textContent = "Default: changeme (in admin-password.txt)";
 
         const unlockBtn = document.createElement("button");
         unlockBtn.type = "button";
-        unlockBtn.className = "mc-btn";
-        unlockBtn.textContent = "Unlock Admin Mode";
+        unlockBtn.className = "mc-btn mc-btn-compact";
+        unlockBtn.textContent = "Unlock";
+
+        const authStatus = document.createElement("div");
+        authStatus.className = "mc-shortcuts-hint";
+        authStatus.textContent = "Default: changeme";
+
         unlockBtn.addEventListener("click", async () => {
             const pwd = passInput.value;
             if (!pwd) return;
-            unlockBtn.textContent = "Checking...";
+            unlockBtn.textContent = "...";
             try {
                 const res = await fetch("api/admin/auth", {
                     method: "POST",
                     headers: { "X-Admin-Password": pwd },
                 });
                 if (res.ok) {
+                    const data = await res.json().catch(() => ({}));
                     this.adminPassword = pwd;
                     this.isAdmin = true;
                     this.adminAuthBox.style.display = "none";
                     this.adminEditorBox.style.display = "flex";
+                    if (data.isDefault && this.pwdChangeHint) {
+                        this.pwdChangeHint.textContent = "First login: set a new admin password below!";
+                        this.pwdChangeHint.style.color = "#ffaa00";
+                    }
                     this.renderAdminList();
                 } else {
                     authStatus.textContent = "Invalid password";
@@ -394,17 +454,62 @@ class MapFeatures {
                 authStatus.textContent = "Connection error";
                 authStatus.style.color = "#ff5555";
             }
-            unlockBtn.textContent = "Unlock Admin Mode";
+            unlockBtn.textContent = "Unlock";
         });
 
-        this.adminAuthBox.appendChild(passInput);
-        this.adminAuthBox.appendChild(unlockBtn);
+        authRow.appendChild(passInput);
+        authRow.appendChild(unlockBtn);
+        this.adminAuthBox.appendChild(authRow);
         this.adminAuthBox.appendChild(authStatus);
 
         // Unlocked editor
         this.adminEditorBox = document.createElement("div");
         this.adminEditorBox.className = "mc-admin-editor";
         this.adminEditorBox.style.display = "none";
+
+        // Change password row
+        const pwdRow = document.createElement("div");
+        pwdRow.className = "mc-input-row";
+        const newPwdInput = document.createElement("input");
+        newPwdInput.type = "password";
+        newPwdInput.placeholder = "New admin password";
+        newPwdInput.className = "mc-input";
+        const savePwdBtn = document.createElement("button");
+        savePwdBtn.type = "button";
+        savePwdBtn.className = "mc-btn mc-btn-compact";
+        savePwdBtn.textContent = "Set";
+        this.pwdChangeHint = document.createElement("div");
+        this.pwdChangeHint.className = "mc-shortcuts-hint";
+
+        savePwdBtn.addEventListener("click", async () => {
+            const newPwd = newPwdInput.value.trim();
+            if (newPwd.length < 3) {
+                this.pwdChangeHint.textContent = "Min 3 characters";
+                this.pwdChangeHint.style.color = "#ff5555";
+                return;
+            }
+            try {
+                const res = await fetch("api/admin/password", {
+                    method: "POST",
+                    headers: { "X-Admin-Password": this.adminPassword },
+                    body: newPwd,
+                });
+                if (res.ok) {
+                    this.adminPassword = newPwd;
+                    newPwdInput.value = "";
+                    this.pwdChangeHint.textContent = "Admin password updated!";
+                    this.pwdChangeHint.style.color = "#55ff55";
+                } else {
+                    this.pwdChangeHint.textContent = "Failed to update password";
+                    this.pwdChangeHint.style.color = "#ff5555";
+                }
+            } catch {
+                this.pwdChangeHint.textContent = "Network error";
+                this.pwdChangeHint.style.color = "#ff5555";
+            }
+        });
+        pwdRow.appendChild(newPwdInput);
+        pwdRow.appendChild(savePwdBtn);
 
         this.wpInputName = document.createElement("input");
         this.wpInputName.type = "text";
@@ -430,7 +535,7 @@ class MapFeatures {
         this.wpIconSelect.className = "mc-select";
         WAYPOINT_ICONS.forEach((ic) => {
             const o = document.createElement("option");
-            o.value = ic.value;
+            o.value = ic.id;
             o.textContent = ic.label;
             this.wpIconSelect.appendChild(o);
         });
@@ -469,6 +574,8 @@ class MapFeatures {
         this.adminList = document.createElement("div");
         this.adminList.className = "mc-admin-list";
 
+        this.adminEditorBox.appendChild(pwdRow);
+        this.adminEditorBox.appendChild(this.pwdChangeHint);
         this.adminEditorBox.appendChild(this.wpInputName);
         this.adminEditorBox.appendChild(coordRow);
         this.adminEditorBox.appendChild(styleRow);
@@ -497,7 +604,14 @@ class MapFeatures {
         const x = Number(this.wpInputX.value);
         const z = Number(this.wpInputZ.value);
         const world = S.worldList?.curWorld?.name;
-        if (!name || this.wpInputX.value === "" || this.wpInputZ.value === "" || Number.isNaN(x) || Number.isNaN(z) || !world) {
+        if (
+            !name ||
+            this.wpInputX.value === "" ||
+            this.wpInputZ.value === "" ||
+            Number.isNaN(x) ||
+            Number.isNaN(z) ||
+            !world
+        ) {
             this.adminStatus.textContent = "Enter name, X and Z";
             return;
         }
@@ -557,7 +671,7 @@ class MapFeatures {
             const row = document.createElement("div");
             row.className = "mc-stat-row";
             const label = document.createElement("span");
-            label.textContent = `${wp.icon || "★"} ${wp.name} (${wp.x}, ${wp.z})`;
+            label.textContent = `${wp.name} (${wp.x}, ${wp.z})`;
             label.style.cursor = "pointer";
             label.title = "Click to edit";
             label.addEventListener("click", () => {
@@ -565,7 +679,7 @@ class MapFeatures {
                 this.wpInputName.value = wp.name;
                 this.wpInputX.value = String(wp.x);
                 this.wpInputZ.value = String(wp.z);
-                this.wpIconSelect.value = wp.icon || "★";
+                this.wpIconSelect.value = wp.icon || "star";
                 this.wpColorInput.value = wp.color || "#ffaa00";
                 this.wpDescInput.value = wp.description || "";
                 this.wpSaveBtn.textContent = "Update Waypoint";

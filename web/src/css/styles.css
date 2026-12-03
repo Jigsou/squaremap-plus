@@ -258,7 +258,7 @@ div.leaflet-control-layers.coordinates {
     color: #ffffff;
 }
 
-/* Shared Waypoints */
+/* Shared Waypoints — compact pixel icon box, expands on hover */
 .mc-waypoint-wrapper {
     background: transparent;
     border: none;
@@ -266,17 +266,48 @@ div.leaflet-control-layers.coordinates {
 .mc-waypoint-pin {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    transform: translate(-50%, -100%);
-    background: rgba(24, 24, 24, 0.92);
+    gap: 0;
+    transform: translate(-50%, -50%);
+    background: rgba(24, 24, 24, 0.94);
     border: 2px solid #ffaa00;
-    padding: 2px 6px;
+    padding: 3px;
     white-space: nowrap;
+    box-shadow:
+        inset 1px 1px 0 rgba(255, 255, 255, 0.12),
+        0 2px 5px rgba(0, 0, 0, 0.75);
+    transition: padding 0.15s ease, gap 0.15s ease;
+}
+.mc-waypoint-pin:hover {
+    gap: 6px;
+    padding: 3px 7px 3px 4px;
+    z-index: 1000;
+}
+.mc-wp-icon {
+    display: inline-flex;
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+}
+.mc-wp-icon svg {
+    width: 14px;
+    height: 14px;
+    display: block;
+}
+.mc-wp-name {
+    max-width: 0;
+    opacity: 0;
+    overflow: hidden;
+    font-family: "Minecraft", "Press Start 2P", Consolas, "Courier New", monospace;
     font-size: 11px;
     font-weight: 700;
+    letter-spacing: 0.4px;
     color: #ffffff;
     text-shadow: 1px 1px 0 #000000;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+    transition: max-width 0.18s ease, opacity 0.15s ease;
+}
+.mc-waypoint-pin:hover .mc-wp-name {
+    max-width: 180px;
+    opacity: 1;
 }
 .mc-wp-popup {
     font-family: Consolas, "Courier New", monospace;
@@ -348,14 +379,16 @@ div.leaflet-control-layers.coordinates {
     background: #3d3d3d;
 }
 
-/* Floating compact Minecraft panel */
+/* Floating adaptable Minecraft panel */
 #sidebar {
     display: none;
     flex-direction: column;
     position: fixed;
     top: 10px;
     right: 10px;
-    width: 268px;
+    min-width: 268px;
+    width: fit-content;
+    max-width: min(360px, calc(100vw - 20px));
     height: auto;
     max-height: calc(100dvh - 20px);
     z-index: 10000;
@@ -591,6 +624,10 @@ div.leaflet-control-layers.coordinates {
     font-weight: 600;
     cursor: pointer;
     text-shadow: 1px 1px 0 #000000;
+}
+.mc-btn-compact {
+    flex: 0 0 auto;
+    padding: 4px 10px;
 }
 .mc-btn:hover {
     background: #3a3a3a;
