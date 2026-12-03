@@ -30,6 +30,10 @@ jobs:
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
 
+      - name: Install web dependencies
+        working-directory: web
+        run: bun install --frozen-lockfile
+
       - name: Build Fabric JAR
         run: ./gradlew :squaremap-fabric:build
 
