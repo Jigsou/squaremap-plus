@@ -32,6 +32,7 @@ public final class EmbeddedWebServer {
     private static ViteRunner VITE_RUNNER;
     private static Undertow SERVER;
     private static JsonResponseHandler JSON_RESPONSES;
+    private static AdminWaypointsHandler ADMIN_WAYPOINTS;
 
     private EmbeddedWebServer() {
     }
@@ -43,6 +44,7 @@ public final class EmbeddedWebServer {
         }
 
         JSON_RESPONSES = new JsonResponseHandler(jsonStore);
+        ADMIN_WAYPOINTS = new AdminWaypointsHandler(directories);
         try {
             SERVER = buildUndertow(createResourceHandler(directories));
             SERVER.start();
@@ -95,10 +97,12 @@ public final class EmbeddedWebServer {
         final ProxyHandler finalProxyHandler = devProxyHandler;
 
         return exchange -> {
-            // Undertow answers 304 when If-Modified-Since passes even if the ETag changed, and it only has
-            // second precision. Like the HTTP spec requires, ignore it when the client sent an ETag.
             if (exchange.getRequestHeaders().contains(Headers.IF_NONE_MATCH)) {
                 exchange.getRequestHeaders().remove(Headers.IF_MODIFIED_SINCE);
+            }
+
+            if (ADMIN_WAYPOINTS != null && ADMIN_WAYPOINTS.handle(exchange)) {
+                return;
             }
 
             if (JSON_RESPONSES.handle(exchange)) {
@@ -133,7 +137,6 @@ public final class EmbeddedWebServer {
                     Logging.logger().warn("Failed to read file attributes for {}", path, e);
                     return null;
                 }
-                // Nanoseconds and size, so a tile rewritten within one millisecond still gets a new tag.
                 return new ETag(false, attr.lastModifiedTime().to(TimeUnit.NANOSECONDS) + "-" + attr.size());
             })
             .build();
