@@ -39,6 +39,7 @@ class MapUpgrades {
         this.initSettingsObserver();
         this.initAdminObserver();
         this.initChatBroadcastBar();
+        this.initEnterToSubmit();
         this.initMapListeners();
 
         void this.loadZones();
@@ -54,6 +55,62 @@ class MapUpgrades {
             document.body.appendChild(el);
         }
         this.offscreenContainer = el;
+    }
+
+    initEnterToSubmit() {
+        document.addEventListener("keydown", (e) => {
+            if (e.key !== "Enter" || e.defaultPrevented) {
+                return;
+            }
+            const target = e.target;
+            if (!(target instanceof HTMLInputElement)) {
+                return;
+            }
+            if (target.type === "checkbox" || target.type === "radio" || target.type === "color") {
+                return;
+            }
+            if (target.id === "mc-chat-broadcast-input") {
+                return;
+            }
+            if (!target.closest("#sidebar")) {
+                return;
+            }
+
+            const scope =
+                target.closest(".mc-input-row") ||
+                target.closest(".mc-admin-pwd-box") ||
+                target.closest(".mc-admin-upgrades") ||
+                target.closest(".mc-tool-body") ||
+                target.closest("fieldset");
+            if (!scope) {
+                return;
+            }
+
+            const findSubmitBtn = (root) => {
+                const buttons = Array.from(root.querySelectorAll("button:not([disabled])")).filter(
+                    (b) =>
+                        b.offsetParent !== null &&
+                        !b.classList.contains("mc-admin-collapse-btn") &&
+                        !b.classList.contains("mc-mini-del") &&
+                        !b.classList.contains("mc-mini-edit") &&
+                        b.id !== "mc-zone-undo-btn",
+                );
+                if (buttons.length === 0) {
+                    return null;
+                }
+                return (
+                    buttons.find((b) => b.classList.contains("active")) ||
+                    buttons.find((b) => /login|unlock|save|update|set|add|go|send|apply|confirm/i.test(b.textContent || "")) ||
+                    buttons[buttons.length - 1]
+                );
+            };
+
+            const btn = findSubmitBtn(scope) || (scope.parentElement ? findSubmitBtn(scope.parentElement) : null);
+            if (btn) {
+                e.preventDefault();
+                btn.click();
+            }
+        });
     }
 
     initMapListeners() {

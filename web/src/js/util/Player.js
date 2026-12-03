@@ -3,6 +3,7 @@ import L from "leaflet";
 
 const AFK_THRESHOLD_MS = 5 * 60 * 1000;
 const MAX_TRAIL_POINTS = 120;
+const TELEPORT_SNAP_BLOCKS = 128;
 
 function formatSessionDuration(seconds) {
     if (seconds == null || seconds < 0) {
@@ -17,6 +18,10 @@ function formatSessionDuration(seconds) {
         return `${mins}m`;
     }
     return `${seconds}s`;
+}
+
+function shortestAngleDiff(fromDeg, toDeg) {
+    return ((((toDeg - fromDeg) % 360) + 540) % 360) - 180;
 }
 
 class Player {
@@ -56,6 +61,8 @@ class Player {
     trailPoints;
     /** @type {L.Polyline | null} */
     trailLine;
+    /** @type {number | null} */
+    moveAnimFrame;
 
     /**
      * @param {PlayerData} json
@@ -69,6 +76,7 @@ class Player {
         this.isAfk = false;
         this.trailPoints = [];
         this.trailLine = null;
+        this.moveAnimFrame = null;
         this.updatePosition(json);
         this.armor = json.armor;
         this.health = json.health;
@@ -90,6 +98,56 @@ class Player {
     getDisplayHtml() {
         return this.isAfk ? `${this.displayName} <span class="mc-afk-badge">AFK</span>` : this.displayName;
     }
+    cancelMoveAnimation() {
+        if (this.moveAnimFrame != null) {
+            cancelAnimationFrame(this.moveAnimFrame);
+            this.moveAnimFrame = null;
+        }
+    }
+    animateMarkerTo(targetLatLng, targetAngle) {
+        if (this.marker == null) {
+            return;
+        }
+        this.cancelMoveAnimation();
+
+        const startLatLng = this.marker.getLatLng();
+        const startPt = S.toPoint(startLatLng);
+        const targetPt = S.toPoint(targetLatLng);
+        const distBlocks = Math.hypot(targetPt.x - startPt.x, targetPt.y - startPt.y);
+
+        const startAngle = Number(this.marker.options.rotationAngle ?? targetAngle);
+        const angleDiff = shortestAngleDiff(startAngle, targetAngle);
+
+        if (distBlocks > TELEPORT_SNAP_BLOCKS || (distBlocks < 0.05 && Math.abs(angleDiff) < 0.5)) {
+            this.marker.setLatLng(targetLatLng);
+            this.marker.setRotationAngle(targetAngle);
+            return;
+        }
+
+        const intervalTicks = S.worldList.curWorld?.player_tracker?.update_interval ?? 1;
+        const duration = Math.min(1200, Math.max(300, intervalTicks * 950));
+        const startTime = performance.now();
+
+        const step = (now) => {
+            if (this.marker == null) {
+                this.moveAnimFrame = null;
+                return;
+            }
+            const t = Math.min(1, (now - startTime) / duration);
+            const lat = startLatLng.lat + (targetLatLng.lat - startLatLng.lat) * t;
+            const lng = startLatLng.lng + (targetLatLng.lng - startLatLng.lng) * t;
+            this.marker.setLatLng([lat, lng]);
+            if (Math.abs(angleDiff) >= 0.5) {
+                this.marker.setRotationAngle(startAngle + angleDiff * t);
+            }
+            if (t < 1) {
+                this.moveAnimFrame = requestAnimationFrame(step);
+            } else {
+                this.moveAnimFrame = null;
+            }
+        };
+        this.moveAnimFrame = requestAnimationFrame(step);
+    }
     /**
      * @param {PlayerData} player
      */
@@ -101,6 +159,7 @@ class Player {
         }
 
         const latlng = S.toLatLng(this.position.x, this.position.z);
+        const angle = 180 + this.position.yaw;
         if (this.marker == null) {
             this.marker = L.marker(latlng, {
                 icon: L.icon({
@@ -109,7 +168,7 @@ class Player {
                     iconAnchor: [8, 9],
                     tooltipAnchor: [0, 0],
                 }),
-                rotationAngle: 180 + this.position.yaw,
+                rotationAngle: angle,
             });
             this.marker.on("click", (e) => {
                 if (S.sidebar?.tools && (S.sidebar.tools.measuring || S.sidebar.tools.pickingPortal)) {
@@ -122,13 +181,7 @@ class Player {
                 this.marker.bindTooltip(this.tooltip);
             }
         } else {
-            if (!this.marker.getLatLng().equals(latlng)) {
-                this.marker.setLatLng(latlng);
-            }
-            const angle = 180 + this.position.yaw;
-            if (this.marker.options.rotationAngle != angle) {
-                this.marker.setRotationAngle(angle);
-            }
+            this.animateMarkerTo(latlng, angle);
         }
         if (!S.playerList.markers.has(this.uuid)) {
             this.marker.addTo(S.layerControl.playersLayer);
@@ -376,6 +429,7 @@ class Player {
         this.updateNameplate(player);
     }
     removeMarker() {
+        this.cancelMoveAnimation();
         this.clearTrail();
         const marker = this.marker;
         if (marker == null) {
