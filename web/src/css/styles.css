@@ -762,14 +762,44 @@ div.leaflet-control-layers.coordinates {
 /* Stats, Tools & Settings */
 #server-stats-content,
 #player-stats-content,
-.mc-measure-stats,
-.mc-admin-list {
+.mc-measure-stats {
     display: flex;
     flex-direction: column;
     gap: 4px;
     font-family: Consolas, "Courier New", monospace;
     font-size: 11px;
     padding: 2px;
+}
+.mc-admin-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 4px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    padding: 2px;
+}
+.mc-admin-list .mc-stat-row {
+    width: fit-content;
+    max-width: 100%;
+    gap: 6px;
+    padding: 3px 6px;
+}
+.mc-wp-list-icon {
+    width: 16px;
+    height: 16px;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(24, 24, 24, 0.94);
+    border: 1px solid #ffaa00;
+}
+.mc-wp-list-icon svg {
+    width: 11px;
+    height: 11px;
+    display: block;
 }
 .mc-stat-row {
     display: flex;
@@ -820,11 +850,20 @@ div.leaflet-control-layers.coordinates {
     color: #a8a8a8;
     margin-top: 2px;
 }
+.mc-admin-wp-head {
+    padding-top: 6px;
+    border-top: 1px solid #2a2a2a;
+}
 .mc-admin-topbar {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: 8px;
+}
+.mc-admin-toggles {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
 }
 .mc-admin-check {
     display: flex;

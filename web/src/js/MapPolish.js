@@ -21,6 +21,8 @@ class MapPolish {
         this.wpPreviewEl = null;
 
         this.initWaypointIconPreview();
+        this.initAdminLayoutOrganization();
+        this.initWaypointListIcons();
         this.initLivePingCooldown();
         this.initContextMenuSafety();
     }
@@ -73,7 +75,94 @@ class MapPolish {
         this.wpPreviewEl.style.borderColor = safeColor;
     }
 
-    // 2. Live ping cooldown countdown while right-click menu is open
+    // 2. Group Admin options cleanly at the top (General toggles -> WAYPOINTS -> ZONES)
+    initAdminLayoutOrganization() {
+        let obs = null;
+        const organize = () => {
+            const editor = document.querySelector(".mc-admin-editor");
+            const upgrades = document.getElementById("mc-admin-upgrades");
+            const allowPingsCb = document.getElementById("mc-admin-allow-pings");
+            if (!editor || !upgrades || !allowPingsCb) {
+                return;
+            }
+
+            // Group Hide sneaking + Allow Map Pings together in the topbar
+            const topbar = editor.querySelector(".mc-admin-topbar");
+            const allowPingsLabel = allowPingsCb.closest("label");
+            if (topbar && allowPingsLabel && !topbar.contains(allowPingsLabel)) {
+                let togglesWrap = topbar.querySelector(".mc-admin-toggles");
+                if (!togglesWrap) {
+                    togglesWrap = document.createElement("div");
+                    togglesWrap.className = "mc-admin-toggles";
+                    const firstLabel = topbar.querySelector("label");
+                    if (firstLabel) {
+                        topbar.insertBefore(togglesWrap, firstLabel);
+                        togglesWrap.appendChild(firstLabel);
+                    } else {
+                        topbar.insertBefore(togglesWrap, topbar.firstChild);
+                    }
+                }
+                togglesWrap.appendChild(allowPingsLabel);
+            }
+
+            // Add a clear WAYPOINTS section header above the waypoint form
+            const wpName = S.sidebar?.features?.wpInputName;
+            if (wpName && !editor.querySelector(".mc-admin-wp-head")) {
+                const subhead = document.createElement("div");
+                subhead.className = "mc-admin-subhead mc-admin-wp-head";
+                subhead.textContent = "Waypoints";
+                editor.insertBefore(subhead, wpName);
+            }
+
+            if (obs) {
+                obs.disconnect();
+                obs = null;
+            }
+        };
+
+        obs = new MutationObserver(organize);
+        obs.observe(document.body, { childList: true, subtree: true });
+        organize();
+    }
+
+    // 3. Show each existing waypoint's icon next to its entry in the Admin list
+    initWaypointListIcons() {
+        const features = S.sidebar?.features;
+        const list = features?.adminList;
+        if (!list) {
+            return;
+        }
+
+        const decorate = () => {
+            const curWorld = S.worldList?.curWorld?.name;
+            const worldWaypoints = (features.waypoints || []).filter(
+                (wp) => !curWorld || wp.world === curWorld,
+            );
+            const rows = Array.from(list.children);
+            rows.forEach((row, idx) => {
+                if (row.querySelector(".mc-wp-list-icon")) {
+                    return;
+                }
+                const wp = worldWaypoints[idx];
+                if (!wp) {
+                    return;
+                }
+                const color = wp.color || "#ffaa00";
+                const badge = document.createElement("span");
+                badge.className = "mc-wp-list-icon";
+                badge.style.color = color;
+                badge.style.borderColor = color;
+                badge.innerHTML = WAYPOINT_ICON_SVGS[wp.icon] || WAYPOINT_ICON_SVGS.star;
+                row.insertBefore(badge, row.firstChild);
+            });
+        };
+
+        const obs = new MutationObserver(() => decorate());
+        obs.observe(list, { childList: true });
+        decorate();
+    }
+
+    // 4. Live ping cooldown countdown while right-click menu is open
     initLivePingCooldown() {
         S.map.on("contextmenu", () => {
             queueMicrotask(() => this.startPingCooldownTicker());
@@ -118,7 +207,7 @@ class MapPolish {
         }
     }
 
-    // 3. Close context menu cleanly on map pan/zoom or Escape
+    // 5. Close context menu cleanly on map pan/zoom or Escape
     initContextMenuSafety() {
         const closeMenu = () => {
             S.sidebar?.features?.hideContextMenu?.();
