@@ -103,6 +103,9 @@ public final class SquaremapFabric implements SquaremapPlatform {
             if (text.isEmpty()) {
                 return;
             }
+            if (text.endsWith(" joined the game") || text.endsWith(" left the game") || text.startsWith("[Server] ")) {
+                return;
+            }
             if (message.getContents() instanceof TranslatableContents tc) {
                 final String key = tc.getKey();
                 if (key.startsWith("death.")) {
