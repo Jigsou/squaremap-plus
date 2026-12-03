@@ -114,10 +114,7 @@ class SquaremapMap {
                 this.sidebar = new Sidebar(json.ui.sidebar, this.getUrlParam("show_sidebar", "true") === "true");
                 this.playerList = new PlayerList(json.ui.sidebar);
                 this.worldList = new WorldList(json.worlds);
-                this.coordinates = new UICoordinates(
-                    json.ui.coordinates,
-                    this.getUrlParam("show_coordinates", "true") === "true",
-                );
+                this.coordinates = new UICoordinates(json.ui.coordinates, this.getUrlParam("show_coordinates", "true") === "true");
                 this.uiLink = new UILink(json.ui.link, this.getUrlParam("show_link_button", "true") === "true");
 
                 this.showControls = this.getUrlParam("show_controls", "true") === "true";
@@ -127,11 +124,7 @@ class SquaremapMap {
                 }
 
                 this.worldList.loadInitialWorld(json, (world) => {
-                    this.centerOn(
-                        this.getUrlParam("x", world.spawn.x),
-                        this.getUrlParam("z", world.spawn.z),
-                        this.getUrlParam("zoom", world.zoom.def),
-                    );
+                    this.centerOn(this.getUrlParam("x", world.spawn.x), this.getUrlParam("z", world.spawn.z), this.getUrlParam("zoom", world.zoom.def));
                 });
             },
         );

@@ -93,9 +93,7 @@ class PlayerList {
     tick() {
         const update = () => {
             this.updatePlayerList(this.jsonCache.players);
-            const title = `${this.label}`
-                .replace(/{cur}/g, this.jsonCache.players.length)
-                .replace(/{max}/g, this.jsonCache.max == null ? "???" : this.jsonCache.max);
+            const title = `${this.label}`.replace(/{cur}/g, this.jsonCache.players.length).replace(/{max}/g, this.jsonCache.max == null ? "???" : this.jsonCache.max);
             if (S.sidebar.players.legend.innerHTML !== title) {
                 S.sidebar.players.legend.innerHTML = title;
             }
@@ -242,9 +240,7 @@ class PlayerList {
             const fieldset = S.sidebar.players.element;
             Array.from(fieldset.getElementsByTagName("a"))
                 .sort((a, b) => {
-                    return plain(a.getElementsByTagName("span")[0]).localeCompare(
-                        plain(b.getElementsByTagName("span")[0]),
-                    );
+                    return plain(a.getElementsByTagName("span")[0]).localeCompare(plain(b.getElementsByTagName("span")[0]));
                 })
                 .forEach((link) => fieldset.appendChild(link));
         }

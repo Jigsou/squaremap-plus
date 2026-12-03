@@ -52,9 +52,7 @@ class MapTools {
 
         this.dirSelect = document.createElement("select");
         this.dirSelect.className = "mc-select";
-        this.dirSelect.innerHTML =
-            '<option value="ow_to_nether">Overworld -> Nether (/8)</option>' +
-            '<option value="nether_to_ow">Nether -> Overworld (x8)</option>';
+        this.dirSelect.innerHTML = '<option value="ow_to_nether">Overworld -> Nether (/8)</option>' + '<option value="nether_to_ow">Nether -> Overworld (x8)</option>';
         this.dirSelect.addEventListener("change", () => this.updatePortalCalc());
         body.appendChild(this.dirSelect);
 
@@ -146,8 +144,7 @@ class MapTools {
 
         this.measureOutput = document.createElement("div");
         this.measureOutput.className = "mc-measure-stats";
-        this.measureOutput.innerHTML =
-            '<div class="mc-stat-row"><span class="mc-stat-label">Distance</span><span>0 blocks</span></div>';
+        this.measureOutput.innerHTML = '<div class="mc-stat-row"><span class="mc-stat-label">Distance</span><span>0 blocks</span></div>';
         body.appendChild(this.measureOutput);
 
         fs.appendChild(body);
@@ -191,8 +188,7 @@ class MapTools {
         this.measurePoints = [];
         this.measureLayer.clearLayers();
         this.clearPreviewLine();
-        this.measureOutput.innerHTML =
-            '<div class="mc-stat-row"><span class="mc-stat-label">Distance</span><span>0 blocks</span></div>';
+        this.measureOutput.innerHTML = '<div class="mc-stat-row"><span class="mc-stat-label">Distance</span><span>0 blocks</span></div>';
     }
 
     computePortal() {

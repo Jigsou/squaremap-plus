@@ -16,9 +16,7 @@ function formatWorldName(rawName) {
     if (known[clean.toLowerCase()]) {
         return known[clean.toLowerCase()];
     }
-    return clean
-        .replace(/[_-]+/g, " ")
-        .replace(/\b\w/g, (c) => c.toUpperCase());
+    return clean.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 function createWorldIconSvg(type) {
@@ -29,30 +27,11 @@ function createWorldIconSvg(type) {
     svg.classList.add("mc-world-icon");
 
     if (type === "nether") {
-        svg.innerHTML =
-            '<rect width="16" height="16" fill="#3b1212"/>' +
-            '<rect x="1" y="1" width="14" height="14" fill="#6e2323"/>' +
-            '<rect x="3" y="3" width="4" height="4" fill="#8c3030"/>' +
-            '<rect x="9" y="5" width="4" height="3" fill="#4f1818"/>' +
-            '<rect x="4" y="10" width="5" height="3" fill="#4f1818"/>' +
-            '<rect x="10" y="10" width="3" height="3" fill="#d96b1c"/>';
+        svg.innerHTML = '<rect width="16" height="16" fill="#3b1212"/>' + '<rect x="1" y="1" width="14" height="14" fill="#6e2323"/>' + '<rect x="3" y="3" width="4" height="4" fill="#8c3030"/>' + '<rect x="9" y="5" width="4" height="3" fill="#4f1818"/>' + '<rect x="4" y="10" width="5" height="3" fill="#4f1818"/>' + '<rect x="10" y="10" width="3" height="3" fill="#d96b1c"/>';
     } else if (type === "the_end") {
-        svg.innerHTML =
-            '<rect width="16" height="16" fill="#2c2a1e"/>' +
-            '<rect x="1" y="1" width="14" height="14" fill="#d8d49c"/>' +
-            '<rect x="3" y="3" width="3" height="3" fill="#bdb87d"/>' +
-            '<rect x="9" y="4" width="4" height="3" fill="#bdb87d"/>' +
-            '<rect x="4" y="9" width="4" height="4" fill="#bdb87d"/>' +
-            '<rect x="10" y="10" width="3" height="3" fill="#9c6ad6"/>';
+        svg.innerHTML = '<rect width="16" height="16" fill="#2c2a1e"/>' + '<rect x="1" y="1" width="14" height="14" fill="#d8d49c"/>' + '<rect x="3" y="3" width="3" height="3" fill="#bdb87d"/>' + '<rect x="9" y="4" width="4" height="3" fill="#bdb87d"/>' + '<rect x="4" y="9" width="4" height="4" fill="#bdb87d"/>' + '<rect x="10" y="10" width="3" height="3" fill="#9c6ad6"/>';
     } else {
-        svg.innerHTML =
-            '<rect width="16" height="16" fill="#1b140d"/>' +
-            '<rect x="1" y="1" width="14" height="5" fill="#5b9e38"/>' +
-            '<rect x="2" y="5" width="3" height="2" fill="#5b9e38"/>' +
-            '<rect x="9" y="5" width="4" height="2" fill="#4a852c"/>' +
-            '<rect x="1" y="6" width="14" height="9" fill="#7c5536"/>' +
-            '<rect x="3" y="8" width="3" height="3" fill="#634229"/>' +
-            '<rect x="10" y="10" width="3" height="3" fill="#634229"/>';
+        svg.innerHTML = '<rect width="16" height="16" fill="#1b140d"/>' + '<rect x="1" y="1" width="14" height="5" fill="#5b9e38"/>' + '<rect x="2" y="5" width="3" height="2" fill="#5b9e38"/>' + '<rect x="9" y="5" width="4" height="2" fill="#4a852c"/>' + '<rect x="1" y="6" width="14" height="9" fill="#7c5536"/>' + '<rect x="3" y="8" width="3" height="3" fill="#634229"/>' + '<rect x="10" y="10" width="3" height="3" fill="#634229"/>';
     }
     return svg;
 }

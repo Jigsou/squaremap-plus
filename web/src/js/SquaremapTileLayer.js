@@ -87,9 +87,7 @@ export const SquaremapTileLayer = L.TileLayer.extend({
                     return null;
                 }
                 // the embedded web server answers missing tiles with an empty 200
-                return res
-                    .blob()
-                    .then((blob) => (blob.size === 0 ? this.options.errorTileUrl : URL.createObjectURL(blob)));
+                return res.blob().then((blob) => (blob.size === 0 ? this.options.errorTileUrl : URL.createObjectURL(blob)));
             })
             .catch(() => null);
     },

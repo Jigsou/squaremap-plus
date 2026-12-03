@@ -92,7 +92,7 @@ class MapFeatures {
 
         const header = document.createElement("div");
         header.className = "mc-chat-header";
-        header.innerHTML = '<span>SERVER CHAT</span>';
+        header.innerHTML = "<span>SERVER CHAT</span>";
         const closeBtn = document.createElement("button");
         closeBtn.type = "button";
         closeBtn.className = "mc-icon-btn";
@@ -123,8 +123,7 @@ class MapFeatures {
                 this.chatMessages.innerHTML = '<div class="mc-chat-empty">No recent messages</div>';
                 return;
             }
-            const wasAtBottom =
-                this.chatMessages.scrollHeight - this.chatMessages.scrollTop - this.chatMessages.clientHeight < 24;
+            const wasAtBottom = this.chatMessages.scrollHeight - this.chatMessages.scrollTop - this.chatMessages.clientHeight < 24;
             this.chatMessages.innerHTML = json.messages
                 .map((m) => {
                     const t = formatChatTime(m.time);
