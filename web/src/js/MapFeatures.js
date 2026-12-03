@@ -395,7 +395,7 @@ class MapFeatures {
             });
     }
 
-    // --- Admin Waypoint Editor (compact unlock + password change + editor) ---
+    // --- Admin Waypoint & Server Settings Editor ---
     buildAdminSection(parent) {
         const fs = document.createElement("fieldset");
         const legend = document.createElement("legend");
@@ -441,6 +441,9 @@ class MapFeatures {
                     this.isAdmin = true;
                     this.adminAuthBox.style.display = "none";
                     this.adminEditorBox.style.display = "flex";
+                    if (typeof data.hideSneaking === "boolean" && this.hideSneakingCb) {
+                        this.hideSneakingCb.checked = data.hideSneaking;
+                    }
                     if (data.isDefault && this.pwdChangeHint) {
                         this.pwdChangeHint.textContent = "First login: set a new admin password below!";
                         this.pwdChangeHint.style.color = "#ffaa00";
@@ -466,6 +469,41 @@ class MapFeatures {
         this.adminEditorBox = document.createElement("div");
         this.adminEditorBox.className = "mc-admin-editor";
         this.adminEditorBox.style.display = "none";
+
+        // Server option: Hide sneaking players
+        const sneakLabel = document.createElement("label");
+        sneakLabel.style.display = "flex";
+        sneakLabel.style.alignItems = "center";
+        sneakLabel.style.gap = "8px";
+        sneakLabel.style.fontSize = "12px";
+        sneakLabel.style.cursor = "pointer";
+        this.hideSneakingCb = document.createElement("input");
+        this.hideSneakingCb.type = "checkbox";
+        this.hideSneakingCb.checked = true;
+        this.hideSneakingCb.style.accentColor = "#55aa55";
+        this.hideSneakingCb.addEventListener("change", async () => {
+            try {
+                const res = await fetch("api/admin/settings", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "X-Admin-Password": this.adminPassword,
+                    },
+                    body: JSON.stringify({ hideSneaking: this.hideSneakingCb.checked }),
+                });
+                if (res.ok) {
+                    this.adminStatus.textContent = this.hideSneakingCb.checked
+                        ? "Sneaking players hidden"
+                        : "Sneaking players visible";
+                    this.adminStatus.style.color = "#55ff55";
+                }
+            } catch {
+                this.adminStatus.textContent = "Failed to save setting";
+                this.adminStatus.style.color = "#ff5555";
+            }
+        });
+        sneakLabel.appendChild(this.hideSneakingCb);
+        sneakLabel.appendChild(document.createTextNode("Hide sneaking players"));
 
         // Change password row
         const pwdRow = document.createElement("div");
@@ -574,6 +612,7 @@ class MapFeatures {
         this.adminList = document.createElement("div");
         this.adminList.className = "mc-admin-list";
 
+        this.adminEditorBox.appendChild(sneakLabel);
         this.adminEditorBox.appendChild(pwdRow);
         this.adminEditorBox.appendChild(this.pwdChangeHint);
         this.adminEditorBox.appendChild(this.wpInputName);

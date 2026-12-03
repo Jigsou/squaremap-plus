@@ -31,6 +31,7 @@ import xyz.jpenilla.squaremap.common.player.AbstractPlayerManager;
 import xyz.jpenilla.squaremap.common.server.ServerAccess;
 import xyz.jpenilla.squaremap.common.util.Json;
 import xyz.jpenilla.squaremap.common.util.concurrent.GlobalBackgroundExecutor;
+import xyz.jpenilla.squaremap.common.web.httpd.AdminWaypointsHandler;
 import xyz.jpenilla.squaremap.common.world.WorldIdentifiers;
 
 @DefaultQualifier(NonNull.class)
@@ -111,7 +112,7 @@ public final class PlayerDataPublisher implements Runnable {
                 if (worldConfig.PLAYER_TRACKER_HIDE_MAP_INVISIBILITY_EQUIPMENT && hasMapInvisibilityItemEquipped(player)) {
                     return;
                 }
-                if (player.isShiftKeyDown() || player.isCrouching()) {
+                if (AdminWaypointsHandler.isHideSneaking() && (player.isShiftKeyDown() || player.isCrouching())) {
                     return;
                 }
                 if (this.playerManager.hidden(player) || this.playerManager.otherwiseHidden(player)) {
