@@ -1051,6 +1051,20 @@ div.leaflet-control-layers.coordinates {
     border-color: #55aa55;
     color: #ffffff;
 }
+/* Zone editor: greyed-out buttons (e.g. Save with fewer than 3 points) and the drawing help line */
+#mc-admin-upgrades .mc-btn:disabled,
+#mc-admin-upgrades .mc-btn:disabled:hover {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background: #2b2b2b;
+    color: #e6e6e6;
+}
+#mc-zone-hint {
+    color: #b8b8b8;
+    border-top: none;
+    margin-top: 0;
+    padding-top: 2px;
+}
 .mc-mini-del {
     background: #3a1a1a;
     color: #ff6666;
