@@ -58,13 +58,10 @@ final class PingService {
             exchange.getResponseSender().send("{\"ok\":false,\"error\":\"Pings disabled by admin\"}");
             return;
         }
-        // Reject oversized payloads before reading into memory
-        if (exchange.getRequestContentLength() > MAX_PING_BODY_BYTES) {
-            exchange.setStatusCode(413);
-            exchange.getResponseSender().send("{\"ok\":false,\"error\":\"Payload too large\"}");
+        // Reject missing, chunked or oversized payloads before reading into memory
+        if (!BodyLimits.checkDeclaredLength(exchange, MAX_PING_BODY_BYTES)) {
             return;
         }
-        exchange.setMaxEntitySize(MAX_PING_BODY_BYTES);
 
         final String ip = AdminAuthService.clientIp(exchange);
         final long now = System.currentTimeMillis();
@@ -84,6 +81,10 @@ final class PingService {
 
         exchange.getRequestReceiver().receiveFullString(
             (ex, body) -> {
+                if (BodyLimits.exceeds(body, MAX_PING_BODY_BYTES)) {
+                    BodyLimits.sendTooLarge(ex);
+                    return;
+                }
                 try {
                     final JsonObject obj = JsonParser.parseString(body == null ? "{}" : body).getAsJsonObject();
                     final String world = obj.has("world") ? obj.get("world").getAsString().trim() : "";
@@ -115,10 +116,7 @@ final class PingService {
                     ex.getResponseSender().send("{\"ok\":false,\"error\":\"Invalid JSON\"}");
                 }
             },
-            (ex, err) -> {
-                ex.setStatusCode(413);
-                ex.getResponseSender().send("{\"ok\":false,\"error\":\"Payload too large\"}");
-            },
+            (ex, err) -> BodyLimits.sendTooLarge(ex),
             StandardCharsets.UTF_8
         );
     }

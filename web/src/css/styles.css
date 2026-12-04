@@ -1155,7 +1155,7 @@ div.leaflet-control-layers.coordinates {
     }
     #sidebar {
         top: 50px;
-        max-height: calc(100dvh - 60px);
+        max-height: calc(100dvh - 142px);
         min-width: 230px;
         width: calc(100vw - 24px);
         max-width: 285px;

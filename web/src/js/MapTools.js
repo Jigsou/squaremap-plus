@@ -194,7 +194,11 @@ class MapTools {
         btnRow.className = "mc-btn-row";
 
         this.measureBtn = this.makeButton("Start Measuring", () => {
-            this.setMeasuring(!this.measuring);
+            if (this.measuring) {
+                this.setMeasuring(false);
+            } else {
+                this.startNewMeasurement();
+            }
             this.measureBtn.blur();
         });
         this.undoBtn = this.makeButton("Undo", () => this.undoLastPoint());
@@ -286,6 +290,13 @@ class MapTools {
         S.map.getContainer().style.cursor = this.measuring ? "crosshair" : "";
         this.updateHint();
         this.updateButtons();
+    }
+
+    // Start button and R key: wipe the previous route, then start measuring from scratch.
+    // setMeasuring(true) itself is unchanged and still keeps earlier segments for other callers.
+    startNewMeasurement() {
+        this.clearMeasure();
+        this.setMeasuring(true);
     }
 
     clearPreviewLine() {

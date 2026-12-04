@@ -339,7 +339,11 @@ class Sidebar {
             } else if (e.key === "f" || e.key === "F") {
                 this.toggleFullscreen();
             } else if (e.key === "r" || e.key === "R") {
-                this.tools.setMeasuring(!this.tools.measuring);
+                if (this.tools.measuring) {
+                    this.tools.setMeasuring(false);
+                } else {
+                    this.tools.startNewMeasurement();
+                }
             } else if (e.key === "Escape") {
                 S.playerList?.followPlayerMarker(null);
                 if (this.tools.measuring) this.tools.setMeasuring(false);

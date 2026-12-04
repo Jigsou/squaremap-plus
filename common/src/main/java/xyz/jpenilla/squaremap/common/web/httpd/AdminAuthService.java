@@ -99,7 +99,7 @@ final class AdminAuthService {
                 return;
             }
             final String existing = Files.readString(this.passwordFile, StandardCharsets.UTF_8).trim();
-            if (existing.isEmpty() || existing.equals(LEGACY_DEFAULT_PASSWORD)) {
+            if (existing.isEmpty() || isLegacyDefault(existing)) {
                 writeAtomic(this.passwordFile, generateRandomPassword() + "\n");
                 Logging.logger().warn(
                     "Replaced insecure legacy admin password in {} with a newly generated random password.",
@@ -115,7 +115,7 @@ final class AdminAuthService {
         try {
             if (Files.exists(this.passwordFile)) {
                 final String pwd = Files.readString(this.passwordFile, StandardCharsets.UTF_8).trim();
-                if (pwd.isEmpty() || pwd.equals(LEGACY_DEFAULT_PASSWORD)) {
+                if (pwd.isEmpty() || isLegacyDefault(pwd)) {
                     return null;
                 }
                 return pwd;

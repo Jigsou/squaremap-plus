@@ -111,13 +111,7 @@ public final class AdminWaypointsHandler {
     }
 
     private static boolean enforceMaxBody(final HttpServerExchange exchange, final int maxBytes) {
-        if (exchange.getRequestContentLength() > maxBytes) {
-            exchange.setStatusCode(413);
-            exchange.getResponseSender().send("{\"ok\":false,\"error\":\"Payload too large\"}");
-            return false;
-        }
-        exchange.setMaxEntitySize(maxBytes);
-        return true;
+        return BodyLimits.checkDeclaredLength(exchange, maxBytes);
     }
 
     public boolean handle(final HttpServerExchange exchange) {
@@ -191,6 +185,10 @@ public final class AdminWaypointsHandler {
             return;
         }
         exchange.getRequestReceiver().receiveFullString((ex, body) -> {
+            if (BodyLimits.exceeds(body, MAX_SMALL_BODY_BYTES)) {
+                BodyLimits.sendTooLarge(ex);
+                return;
+            }
             try {
                 final JsonObject obj = JsonParser.parseString(body == null ? "{}" : body).getAsJsonObject();
                 if (obj.has("hideSneaking") && obj.get("hideSneaking").isJsonPrimitive()) {
@@ -217,7 +215,7 @@ public final class AdminWaypointsHandler {
                 ex.setStatusCode(400);
                 ex.getResponseSender().send("{\"ok\":false,\"error\":\"Invalid JSON\"}");
             }
-        }, StandardCharsets.UTF_8);
+        }, (ex, err) -> BodyLimits.sendTooLarge(ex), StandardCharsets.UTF_8);
     }
 
     private void handleBroadcast(final HttpServerExchange exchange) {
@@ -226,6 +224,10 @@ public final class AdminWaypointsHandler {
             return;
         }
         exchange.getRequestReceiver().receiveFullString((ex, body) -> {
+            if (BodyLimits.exceeds(body, MAX_SMALL_BODY_BYTES)) {
+                BodyLimits.sendTooLarge(ex);
+                return;
+            }
             final String msg = body == null ? "" : body.trim();
             if (msg.isEmpty() || msg.length() > 256) {
                 ex.setStatusCode(400);
@@ -246,7 +248,7 @@ public final class AdminWaypointsHandler {
             }
             ex.setStatusCode(200);
             ex.getResponseSender().send("{\"ok\":true}");
-        }, StandardCharsets.UTF_8);
+        }, (ex, err) -> BodyLimits.sendTooLarge(ex), StandardCharsets.UTF_8);
     }
 
     private void handleGetJsonFile(final HttpServerExchange exchange, final VersionedJsonFile store) {
@@ -290,6 +292,10 @@ public final class AdminWaypointsHandler {
             return;
         }
         exchange.getRequestReceiver().receiveFullString((ex, body) -> {
+            if (BodyLimits.exceeds(body, MAX_SMALL_BODY_BYTES)) {
+                BodyLimits.sendTooLarge(ex);
+                return;
+            }
             try {
                 final String newPwd = body == null ? "" : body.trim();
                 if (AdminAuthService.isLegacyDefault(newPwd)) {
@@ -314,7 +320,7 @@ public final class AdminWaypointsHandler {
                 ex.setStatusCode(500);
                 ex.getResponseSender().send("{\"ok\":false,\"error\":\"IO error\"}");
             }
-        }, StandardCharsets.UTF_8);
+        }, (ex, err) -> BodyLimits.sendTooLarge(ex), StandardCharsets.UTF_8);
     }
 
     private static void sendError(final HttpServerExchange ex, final int status, final String error) {
@@ -339,6 +345,10 @@ public final class AdminWaypointsHandler {
         final String ifMatch = exchange.getRequestHeaders().getFirst(Headers.IF_MATCH);
         exchange.getRequestReceiver().receiveFullString(
             (ex, body) -> {
+                if (BodyLimits.exceeds(body, MAX_JSON_BODY_BYTES)) {
+                    sendError(ex, 413, "Payload too large");
+                    return;
+                }
                 final JsonArray array;
                 try {
                     final JsonElement parsed = JsonParser.parseString(body == null ? "" : body.trim());
