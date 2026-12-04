@@ -356,6 +356,28 @@ div.leaflet-control-layers.coordinates {
     display: none;
 }
 
+/* Distance ruler per-leg labels: frameless text with an outline, floating just above the line */
+.mc-leg-label {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+.mc-leg-label span {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    color: #ffdd66 !important;
+    font: 700 11px/1 Consolas, "Courier New", monospace !important;
+    text-shadow:
+        1px 1px 0 #000000,
+        -1px -1px 0 #000000,
+        1px -1px 0 #000000,
+        -1px 1px 0 #000000 !important;
+    transform: translate(-50%, -140%) !important;
+    pointer-events: none;
+}
+
 /* Bottom-left live chat */
 #mc-chat-toggle {
     position: fixed;
@@ -592,7 +614,7 @@ div.leaflet-control-layers.coordinates {
     transition: width 0.15s ease;
 }
 
-/* Top-right quick buttons: Settings FAB + Sidebar toggle */
+/* Top-right quick buttons: Settings FAB + Sidebar toggle (both stay above the open menu) */
 #sidebar-toggle,
 #mc-settings-fab {
     position: fixed;
@@ -621,26 +643,30 @@ div.leaflet-control-layers.coordinates {
 #mc-settings-fab {
     right: 48px;
     font-size: 19px;
-    z-index: 9999;
+    z-index: 10001;
 }
 #sidebar-toggle:hover,
 #mc-settings-fab:hover {
     background: #3d3d3d;
     border-color: #55aa55;
 }
+#mc-settings-fab.active {
+    background: #263826;
+    border-color: #55aa55;
+}
 
-/* Floating adaptable Minecraft panel */
+/* Floating adaptable Minecraft panel (opens below the two top-right buttons) */
 #sidebar {
     display: none;
     flex-direction: column;
     position: fixed;
-    top: 10px;
+    top: 54px;
     right: 10px;
     min-width: 268px;
     width: fit-content;
     max-width: min(360px, calc(100vw - 20px));
     height: auto;
-    max-height: calc(100dvh - 20px);
+    max-height: calc(100dvh - 64px);
     z-index: 10000;
     font-size: 13px;
     line-height: 1.4;
@@ -665,7 +691,7 @@ div.leaflet-control-layers.coordinates {
     align-items: center;
     justify-content: space-between;
     padding: 0 0 8px;
-    margin-right: 36px;
+    margin-right: 0;
     border-bottom: 2px solid #0a0a0a;
     font-weight: 700;
     font-size: 13px;
@@ -1114,6 +1140,8 @@ div.leaflet-control-layers.coordinates {
         font-size: 18px;
     }
     #sidebar {
+        top: 50px;
+        max-height: calc(100dvh - 60px);
         min-width: 230px;
         width: calc(100vw - 24px);
         max-width: 285px;

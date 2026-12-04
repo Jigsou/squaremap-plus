@@ -2,12 +2,15 @@ package xyz.jpenilla.squaremap.common.web.httpd;
 
 import io.undertow.server.HttpServerExchange;
 import io.undertow.util.Headers;
-import io.undertow.util.SameThreadExecutor;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -19,6 +22,7 @@ final class BiomeLookupService {
     private static final int MAX_REQ_PER_WINDOW = 15;
     private static final int MAX_TRACKED_IPS = 2048;
     private static final int CACHE_MAX = 2048;
+    private static final long BIOME_TIMEOUT_MS = 250L;
 
     private final ConcurrentHashMap<String, long[]> rateByIp = new ConcurrentHashMap<>();
     private final Map<String, String> cache = Collections.synchronizedMap(
@@ -51,6 +55,11 @@ final class BiomeLookupService {
     }
 
     void handleGet(final HttpServerExchange exchange, final @Nullable ServerAccess access) {
+        // Never block an IO thread: move to a worker thread first (before the rate limiter, so a request is counted once).
+        if (exchange.isInIoThread()) {
+            exchange.dispatch(() -> this.handleGet(exchange, access));
+            return;
+        }
         exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, "application/json; charset=utf-8");
         exchange.getResponseHeaders().put(Headers.CACHE_CONTROL, "no-cache");
         if (this.isRateLimited(AdminAuthService.clientIp(exchange))) {
@@ -80,12 +89,12 @@ final class BiomeLookupService {
             for (final ServerLevel level : access.levels()) {
                 if (WorldIdentifiers.webName(level).equals(worldParam)) {
                     final MinecraftServer server = level.getServer();
-                    // Async dispatch: never block Undertow HTTP threads waiting for the server tick
-                    exchange.dispatch(SameThreadExecutor.INSTANCE, () -> server.execute(() -> {
-                        String biome = "";
+                    final CompletableFuture<String> future = new CompletableFuture<>();
+                    server.execute(() -> {
+                        String found = "";
                         try {
                             if (level.hasChunk(x >> 4, z >> 4)) {
-                                biome = level.getNoiseBiome(x >> 2, 16, z >> 2).unwrapKey().map(key -> {
+                                found = level.getNoiseBiome(x >> 2, 16, z >> 2).unwrapKey().map(key -> {
                                     final String raw = key.toString();
                                     final int slash = raw.lastIndexOf('/');
                                     if (slash >= 0 && raw.endsWith("]")) {
@@ -93,17 +102,23 @@ final class BiomeLookupService {
                                     }
                                     return raw;
                                 }).orElse("").replace("\"", "");
-                                if (!biome.isEmpty()) {
-                                    this.cache.put(cacheKey, biome);
+                                if (!found.isEmpty()) {
+                                    this.cache.put(cacheKey, found);
                                 }
                             }
                         } catch (final Exception ignored) {
                         }
-                        if (!exchange.isComplete()) {
-                            exchange.setStatusCode(200);
-                            exchange.getResponseSender().send("{\"biome\":\"" + biome + "\"}");
-                        }
-                    }));
+                        future.complete(found);
+                    });
+                    String biome = "";
+                    try {
+                        biome = future.get(BIOME_TIMEOUT_MS, TimeUnit.MILLISECONDS);
+                    } catch (final InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    } catch (final ExecutionException | TimeoutException ignored) {
+                    }
+                    exchange.setStatusCode(200);
+                    exchange.getResponseSender().send("{\"biome\":\"" + biome + "\"}");
                     return;
                 }
             }
