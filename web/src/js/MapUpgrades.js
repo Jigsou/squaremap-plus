@@ -1,5 +1,6 @@
 import L from "leaflet";
 import { S } from "./Squaremap.js";
+import { showToast } from "./features/Toast.js";
 import {
     buildZoneLabel,
     buildZoneTooltip,
@@ -356,27 +357,41 @@ class MapUpgrades {
                 `;
                 chatBox.appendChild(bar);
 
+                const sendBtn = bar.querySelector("#mc-chat-broadcast-btn");
+                let sending = false;
                 const sendBroadcast = async () => {
                     const input = bar.querySelector("#mc-chat-broadcast-input");
                     const msg = input.value.trim();
-                    if (!msg || !isAdminLoggedIn()) {
+                    if (sending || !msg || !isAdminLoggedIn()) {
                         return;
                     }
-                    const res = await fetch("api/admin/broadcast", {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "text/plain; charset=utf-8",
-                            "X-Admin-Password": getAdminPassword(),
-                        },
-                        body: msg,
-                    });
-                    if (res.ok) {
-                        input.value = "";
+                    sending = true;
+                    sendBtn.disabled = true;
+                    try {
+                        const res = await fetch("api/admin/broadcast", {
+                            method: "POST",
+                            headers: {
+                                "Content-Type": "text/plain; charset=utf-8",
+                                "X-Admin-Password": getAdminPassword(),
+                            },
+                            body: msg,
+                        });
+                        if (res.ok) {
+                            input.value = "";
+                        } else {
+                            const err = await res.json().catch(() => ({}));
+                            showToast(`Message not sent: ${err.error || `HTTP ${res.status}`}`, 3000);
+                        }
+                    } catch {
+                        showToast("Message not sent: network error", 3000);
+                    } finally {
+                        sending = false;
+                        sendBtn.disabled = false;
                     }
                 };
-                bar.querySelector("#mc-chat-broadcast-btn").onclick = sendBroadcast;
+                sendBtn.onclick = sendBroadcast;
                 bar.querySelector("#mc-chat-broadcast-input").onkeydown = (e) => {
-                    if (e.key === "Enter") {
+                    if (e.key === "Enter" && !e.repeat) {
                         void sendBroadcast();
                     }
                 };
