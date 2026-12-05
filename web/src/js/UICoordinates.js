@@ -85,10 +85,13 @@ class UICoordinates {
                 }
                 const data = await res.json();
                 const formatted = formatBiomeName(data.biome || "");
-                this.biomeCache.set(key, formatted);
-                if (this.biomeCache.size > 400) {
-                    const first = this.biomeCache.keys().next().value;
-                    this.biomeCache.delete(first);
+                // An empty answer means "chunk not loaded / server busy": do not remember it.
+                if (formatted) {
+                    this.biomeCache.set(key, formatted);
+                    if (this.biomeCache.size > 400) {
+                        const first = this.biomeCache.keys().next().value;
+                        this.biomeCache.delete(first);
+                    }
                 }
                 this.currentBiome = formatted;
                 if (this.lastPoint != null) {
