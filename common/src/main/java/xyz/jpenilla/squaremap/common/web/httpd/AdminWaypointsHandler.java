@@ -234,6 +234,7 @@ public final class AdminWaypointsHandler {
                 ex.getResponseSender().send("{\"ok\":false,\"error\":\"Message must be 1-256 characters\"}");
                 return;
             }
+            Logging.logger().info("Admin broadcast ({} characters) sent from address {}", msg.length(), AdminAuthService.clientIp(ex));
             final @Nullable ServerAccess access = serverAccess;
             if (access != null) {
                 final var iter = access.levels().iterator();
@@ -320,6 +321,7 @@ public final class AdminWaypointsHandler {
                     return;
                 }
                 this.authService.updatePassword(newPwd);
+                Logging.logger().info("Admin password was changed from address {}", AdminAuthService.clientIp(ex));
                 ex.setStatusCode(200);
                 ex.getResponseSender().send("{\"ok\":true}");
             } catch (final IOException e) {

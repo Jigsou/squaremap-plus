@@ -109,12 +109,17 @@ public final class Config extends AbstractConfig {
     public static String HTTPD_BIND = "0.0.0.0";
     public static int HTTPD_PORT = 8080;
     public static boolean FLUSH_JSON_IMMEDIATELY = false;
+    /** Connections from these addresses may tell us the real visitor address in {@link #HTTPD_CLIENT_IP_HEADER}. */
+    public static List<String> HTTPD_TRUSTED_PROXIES = List.of("127.0.0.0/8", "::1");
+    public static String HTTPD_CLIENT_IP_HEADER = "CF-Connecting-IP";
 
     private static void internalWebServerSettings() {
         HTTPD_ENABLED = config.getBoolean("settings.internal-webserver.enabled", HTTPD_ENABLED);
         HTTPD_BIND = config.getString("settings.internal-webserver.bind", HTTPD_BIND);
         HTTPD_PORT = config.getInt("settings.internal-webserver.port", HTTPD_PORT);
         FLUSH_JSON_IMMEDIATELY = config.getBoolean("settings.internal-webserver.flush-json-immediately", FLUSH_JSON_IMMEDIATELY);
+        HTTPD_TRUSTED_PROXIES = config.getStringList("settings.internal-webserver.trusted-proxies", HTTPD_TRUSTED_PROXIES);
+        HTTPD_CLIENT_IP_HEADER = config.getString("settings.internal-webserver.client-ip-header", HTTPD_CLIENT_IP_HEADER);
     }
 
     public static boolean UI_COORDINATES_ENABLED = true;
