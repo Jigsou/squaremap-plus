@@ -64,7 +64,7 @@ class MapTools {
                 await navigator.clipboard.writeText(text);
                 return true;
             }
-        } catch (_) {
+        } catch {
             // fall through to the legacy method
         }
         try {
@@ -77,7 +77,7 @@ class MapTools {
             const ok = document.execCommand("copy");
             ta.remove();
             return ok;
-        } catch (_) {
+        } catch {
             return false;
         }
     }

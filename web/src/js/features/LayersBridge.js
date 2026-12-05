@@ -1,5 +1,3 @@
-import { S } from "../Squaremap.js";
-
 /**
  * Bridges Leaflet's native layer checkboxes (Spawn, World Border, Players)
  * into the Squaremap+ Settings panel and merges Spawn visibility with Shared Waypoints.
