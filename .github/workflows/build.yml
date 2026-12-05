@@ -6,6 +6,9 @@ on:
     tags-ignore: ["**"]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,3 +37,6 @@ jobs:
         with:
           name: squaremap-plus-fabric
           path: fabric/build/libs/squaremap-fabric-mc*.jar
+
+      - name: Run common tests
+        run: ./gradlew :squaremap-common:test
