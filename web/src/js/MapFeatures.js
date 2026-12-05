@@ -518,6 +518,7 @@ class MapFeatures {
         this.hideSneakingCb.type = "checkbox";
         this.hideSneakingCb.checked = true;
         this.hideSneakingCb.addEventListener("change", async () => {
+            const wanted = this.hideSneakingCb.checked;
             try {
                 const res = await fetch("api/admin/settings", {
                     method: "POST",
@@ -525,15 +526,19 @@ class MapFeatures {
                         "Content-Type": "application/json",
                         "X-Admin-Password": this.adminPassword,
                     },
-                    body: JSON.stringify({ hideSneaking: this.hideSneakingCb.checked }),
+                    body: JSON.stringify({ hideSneaking: wanted }),
                 });
                 if (res.ok) {
-                    this.adminStatus.textContent = this.hideSneakingCb.checked
-                        ? "Sneaking players hidden"
-                        : "Sneaking players visible";
+                    this.adminStatus.textContent = wanted ? "Sneaking players hidden" : "Sneaking players visible";
                     this.adminStatus.style.color = "#55ff55";
+                } else {
+                    // Refused (wrong password, too many tries...): put the box back so it shows the real setting.
+                    this.hideSneakingCb.checked = !wanted;
+                    this.adminStatus.textContent = "Setting not saved (refused by the server)";
+                    this.adminStatus.style.color = "#ff5555";
                 }
             } catch {
+                this.hideSneakingCb.checked = !wanted;
                 this.adminStatus.textContent = "Failed to save setting";
                 this.adminStatus.style.color = "#ff5555";
             }
