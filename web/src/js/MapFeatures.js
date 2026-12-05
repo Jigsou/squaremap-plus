@@ -7,6 +7,7 @@ import {
     createDraft,
     describeSaveFailure,
     fetchVersioned,
+    isHexColor,
     saveVersioned,
     showConflict,
 } from "./util/versioned.js";
@@ -405,7 +406,7 @@ class MapFeatures {
             .forEach((wp) => {
                 const latlng = S.toLatLng(Number(wp.x), Number(wp.z));
                 // Only a plain hex color is accepted: anything else could add CSS (for example a remote image).
-                const color = /^#[0-9a-fA-F]{3,8}$/.test(String(wp.color)) ? wp.color : "#ffaa00";
+                const color = isHexColor(wp.color) ? wp.color : "#ffaa00";
                 const svg = getIconSvg(wp.icon);
                 const icon = L.divIcon({
                     className: "mc-waypoint-wrapper",

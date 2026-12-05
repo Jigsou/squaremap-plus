@@ -20,6 +20,31 @@ export function strongEtag(raw) {
     return value.startsWith('"') ? value : null;
 }
 
+// The same rule as the server: #rgb, #rgba, #rrggbb or #rrggbbaa.
+const HEX_COLOR = /^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
+
+/** @param {unknown} value */
+export function isHexColor(value) {
+    return typeof value === "string" && HEX_COLOR.test(value);
+}
+
+/**
+ * The server refuses a whole list when one color is not a hex color. An old entry with a color such as
+ * "red" would block every later save, so such a color is removed (the map then draws the default color).
+ * Empty colors and valid hex colors are kept. The given list is not modified.
+ *
+ * @param {any[]} items
+ */
+export function withoutInvalidColors(items) {
+    return items.map((item) => {
+        if (item && typeof item === "object" && "color" in item && item.color !== "" && !isHexColor(item.color)) {
+            const { color: _removed, ...rest } = item;
+            return rest;
+        }
+        return item;
+    });
+}
+
 /**
  * @param {string} url
  * @returns {Promise<{items: any[], etag: string | null} | null>}
@@ -68,7 +93,7 @@ export async function saveVersioned(url, items, baseEtag, password) {
                 "X-Admin-Password": password || "",
                 "If-Match": baseEtag,
             },
-            body: JSON.stringify(items),
+            body: JSON.stringify(withoutInvalidColors(items)),
         });
     } catch {
         return { status: "network" };

@@ -4,8 +4,10 @@ import {
     buildZoneTooltip,
     createDraft,
     fetchVersioned,
+    isHexColor,
     saveVersioned,
     strongEtag,
+    withoutInvalidColors,
 } from "./versioned.js";
 
 // Minimal fake DOM: records text content and refuses any HTML parsing.
@@ -97,5 +99,29 @@ describe("weak ETags added by a proxy (Cloudflare, gzip)", () => {
             new Response('{"ok":true,"etag":"\\"v2\\""}', { status: 200, headers: { ETag: 'W/"v2"' } });
         const res = await saveVersioned("api/waypoints", [], '"v1"', "pw");
         expect(res).toEqual({ status: "ok", etag: '"v2"' });
+    });
+});
+
+describe("colors the server would refuse", () => {
+    test("isHexColor follows the server rule (3, 4, 6 or 8 digits)", () => {
+        for (const ok of ["#fff", "#ffaa", "#ffaa00", "#ffaa00cc"]) expect(isHexColor(ok)).toBe(true);
+        for (const bad of ["red", "#ff", "#fffff", "#fffffff", "#ggg", "url(x)", "", null, 5]) {
+            expect(isHexColor(bad)).toBe(false);
+        }
+    });
+    test("an invalid old color is removed, valid and empty colors are kept, the input is untouched", () => {
+        const list = [{ id: "a", color: "red" }, { id: "b", color: "#ffaa00" }, { id: "c", color: "" }, { id: "d" }];
+        const out = withoutInvalidColors(list);
+        expect(out).toEqual([{ id: "a" }, { id: "b", color: "#ffaa00" }, { id: "c", color: "" }, { id: "d" }]);
+        expect(list[0].color).toBe("red");
+    });
+    test("saving sends the list without the invalid color", async () => {
+        let sent = null;
+        globalThis.fetch = async (_url, init) => {
+            sent = init.body;
+            return new Response('{"ok":true,"etag":"\\"v2\\""}', { status: 200 });
+        };
+        await saveVersioned("api/waypoints", [{ id: "a", color: "red" }], '"v1"', "pw");
+        expect(JSON.parse(sent)).toEqual([{ id: "a" }]);
     });
 });
