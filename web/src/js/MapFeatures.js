@@ -263,6 +263,10 @@ class MapFeatures {
                 action: () => {
                     this.sidebar.openSettings();
                     if (this.wpInputX && this.wpInputZ) {
+                        // "Add" always means a new waypoint: leave any waypoint that was being edited.
+                        if (this.wpDraft?.editingId) {
+                            this.clearWpForm();
+                        }
                         this.ensureWpDraft();
                         this.wpInputX.value = String(x);
                         this.wpInputZ.value = String(z);
@@ -898,7 +902,11 @@ class MapFeatures {
             delBtn.type = "button";
             delBtn.className = "mc-mini-del";
             delBtn.textContent = "✕";
-            delBtn.addEventListener("click", () => void this.deleteWaypoint(wp.id));
+            delBtn.addEventListener("click", () => {
+                if (window.confirm(`Delete the waypoint "${wp.name}" for everyone?`)) {
+                    void this.deleteWaypoint(wp.id);
+                }
+            });
             row.appendChild(label);
             row.appendChild(delBtn);
             this.adminList.appendChild(row);

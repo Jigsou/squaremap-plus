@@ -1317,7 +1317,11 @@ class MapUpgrades {
                 );
                 this.renderDrawPreview();
             };
-            delBtn.onclick = () => void this.deleteZone(z.id);
+            delBtn.onclick = () => {
+                if (window.confirm(`Delete the zone "${z.name || "Zone"}" for everyone?`)) {
+                    void this.deleteZone(z.id);
+                }
+            };
             list.appendChild(row);
         }
     }
