@@ -312,6 +312,13 @@ public final class AdminWaypointsHandler {
                     );
                     return;
                 }
+                if (!AdminAuthService.isHeaderSafePassword(newPwd)) {
+                    ex.setStatusCode(400);
+                    ex.getResponseSender().send(
+                        "{\"ok\":false,\"error\":\"Password may only use plain ASCII characters (no accents, emoji or other alphabets)\"}"
+                    );
+                    return;
+                }
                 this.authService.updatePassword(newPwd);
                 ex.setStatusCode(200);
                 ex.getResponseSender().send("{\"ok\":true}");

@@ -80,6 +80,20 @@ final class AdminAuthService {
         return password != null && password.trim().equalsIgnoreCase(LEGACY_DEFAULT_PASSWORD);
     }
 
+    /**
+     * True when every character is printable ASCII (space to ~). The password travels in an HTTP header,
+     * and browsers refuse header values with other characters, which would lock the admin out.
+     */
+    static boolean isHeaderSafePassword(final String password) {
+        for (int i = 0; i < password.length(); i++) {
+            final char c = password.charAt(i);
+            if (c < 0x20 || c > 0x7E) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private static String generateRandomPassword() {
         final StringBuilder sb = new StringBuilder(GENERATED_PASSWORD_LENGTH);
         for (int i = 0; i < GENERATED_PASSWORD_LENGTH; i++) {
