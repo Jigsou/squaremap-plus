@@ -404,7 +404,8 @@ class MapFeatures {
             .filter((wp) => wp.world === curWorld && wp.visible !== false)
             .forEach((wp) => {
                 const latlng = S.toLatLng(Number(wp.x), Number(wp.z));
-                const color = wp.color || "#ffaa00";
+                // Only a plain hex color is accepted: anything else could add CSS (for example a remote image).
+                const color = /^#[0-9a-fA-F]{3,8}$/.test(String(wp.color)) ? wp.color : "#ffaa00";
                 const svg = getIconSvg(wp.icon);
                 const icon = L.divIcon({
                     className: "mc-waypoint-wrapper",
