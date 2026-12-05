@@ -50,6 +50,25 @@ A customized fork of [jpenilla/squaremap](https://github.com/jpenilla/squaremap)
 - On first start, a **random 16-character admin password** is generated in `config/squaremap/admin-password.txt` (it is never printed in server logs).
 - Built-in IP rate-limiting protects admin login, map pings, and biome lookups.
 - If you expose your map publicly on the Internet, put it behind an **HTTPS reverse proxy** (e.g. Nginx, Caddy, or Cloudflare Tunnel) so admin credentials are encrypted in transit.
+- Failed-login blocks, admin password changes and admin broadcasts are written to the server log (never the password itself).
+
+### Behind Docker or a tunnel (for example Cloudflare Tunnel)
+The rate limits work per visitor address. The web server only believes the visitor address written by a proxy
+when the connection itself comes from a **trusted proxy**. In `config/squaremap/config.yml`:
+
+```yaml
+settings:
+  internal-webserver:
+    # Connections from these addresses (IP or range) may tell us the real visitor address.
+    trusted-proxies: ["127.0.0.0/8", "::1"]
+    # Header that carries the visitor address. If you choose X-Forwarded-For, the LAST entry is used.
+    client-ip-header: CF-Connecting-IP
+```
+
+The defaults fit a Cloudflare Tunnel that runs on the same machine as the server. If the server runs in Docker,
+the connection comes from Docker's network instead: add its range, for example `172.16.0.0/12`.
+Only list addresses that strangers cannot use to reach the port directly. If the proxy address is not trusted,
+every visitor looks like the same address and five wrong passwords block the admin login for everyone for a minute.
 
 ---
 
@@ -73,6 +92,7 @@ cd squaremap-plus
 ```powershell
 git clone https://github.com/Jigsou/squaremap-plus.git
 cd squaremap-plus
+cd web; bun install; cd ..
 .\gradlew.bat :squaremap-fabric:build
 ```
 
