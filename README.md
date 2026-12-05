@@ -66,9 +66,12 @@ settings:
 ```
 
 The defaults fit a Cloudflare Tunnel that runs on the same machine as the server. If the server runs in Docker,
-the connection comes from Docker's network instead: add its range, for example `172.16.0.0/12`.
-Only list addresses that strangers cannot use to reach the port directly. If the proxy address is not trusted,
-every visitor looks like the same address and five wrong passwords block the admin login for everyone for a minute.
+the connection may come from Docker's network instead. Add that range (for example `172.16.0.0/12`) **only if a
+proxy that sets the visitor header (such as cloudflared) sits in front of the map**. If nothing sets that header,
+leave the defaults: otherwise anyone who can reach the port could forge their address and skip the rate limits.
+Do not publish the map port to the Internet directly when you trust a proxy range.
+If the proxy address is not trusted, every visitor looks like the same address and five wrong passwords block
+the admin login for everyone for a minute.
 
 ---
 
