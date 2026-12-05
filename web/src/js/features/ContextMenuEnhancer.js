@@ -1,5 +1,4 @@
 import { S } from "../Squaremap.js";
-import { showToast } from "./Toast.js";
 
 const PING_COOLDOWN_MS = 3000;
 
@@ -7,7 +6,6 @@ export class ContextMenuEnhancer {
     constructor() {
         this.pingTimer = null;
         this.initLivePingCooldown();
-        this.initCopyFeedback();
         this.initSafety();
     }
 
@@ -53,23 +51,6 @@ export class ContextMenuEnhancer {
             window.clearInterval(this.pingTimer);
             this.pingTimer = null;
         }
-    }
-
-    initCopyFeedback() {
-        const menu = document.getElementById("mc-context-menu");
-        if (!menu) {
-            return;
-        }
-        menu.addEventListener("click", (e) => {
-            const btn = e.target instanceof Element ? e.target.closest(".mc-ctx-item") : null;
-            if (!btn) {
-                return;
-            }
-            const text = btn.textContent || "";
-            if (text.startsWith("Copy")) {
-                showToast("Copied!");
-            }
-        });
     }
 
     initSafety() {

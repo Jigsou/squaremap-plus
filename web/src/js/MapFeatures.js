@@ -1,5 +1,6 @@
 import L from "leaflet";
 import { S } from "./Squaremap.js";
+import { showToast } from "./features/Toast.js";
 import { fetchJSON } from "./util/fetch.ts";
 import {
     clearConflict,
@@ -221,15 +222,21 @@ class MapFeatures {
         document.body.appendChild(this.contextMenu);
     }
 
+    // Uses the ruler's copy helper (it also works on plain HTTP) and tells the user the real result.
+    async copyToClipboard(text) {
+        const ok = await this.sidebar.tools.copyText(text);
+        showToast(ok ? "Copied!" : "Copy failed: select and copy by hand");
+    }
+
     showContextMenu(clientX, clientY, x, z, latlng) {
         const items = [
             {
                 label: `Copy coords (${x}, ${z})`,
-                action: () => void navigator.clipboard?.writeText(`${x} ${z}`),
+                action: () => void this.copyToClipboard(`${x} ${z}`),
             },
             {
                 label: `Copy /tp @s ${x} ~ ${z}`,
-                action: () => void navigator.clipboard?.writeText(`/tp @s ${x} ~ ${z}`),
+                action: () => void this.copyToClipboard(`/tp @s ${x} ~ ${z}`),
             },
             {
                 label: "Send to Nether Calc",
