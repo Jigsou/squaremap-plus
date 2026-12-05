@@ -5,6 +5,22 @@
 // the server refuses the write (412) if someone else saved in between.
 
 /**
+ * Returns the ETag as the server wrote it (quoted, "strong") or null. A proxy such as Cloudflare
+ * may turn it into a weak one (W/"...") when it compresses the response; the server compares the
+ * exact strong value, so the W/ prefix is removed here.
+ *
+ * @param {string | null | undefined} raw
+ * @returns {string | null}
+ */
+export function strongEtag(raw) {
+    if (!raw) {
+        return null;
+    }
+    const value = raw.trim().replace(/^W\//, "");
+    return value.startsWith('"') ? value : null;
+}
+
+/**
  * @param {string} url
  * @returns {Promise<{items: any[], etag: string | null} | null>}
  */
@@ -19,7 +35,7 @@ export async function fetchVersioned(url) {
         if (!Array.isArray(data)) {
             return null;
         }
-        return { items: data, etag: etag && etag.startsWith('"') ? etag : null };
+        return { items: data, etag: strongEtag(etag) };
     } catch {
         return null;
     }
@@ -59,7 +75,8 @@ export async function saveVersioned(url, items, baseEtag, password) {
     }
     const body = await res.json().catch(() => ({}));
     if (res.ok) {
-        const etag = res.headers.get("ETag") || body.etag;
+        // The version in the JSON body is exactly what the server wrote; a proxy cannot change it.
+        const etag = strongEtag(body.etag) || strongEtag(res.headers.get("ETag"));
         return etag ? { status: "ok", etag } : { status: "error", message: "Server did not return a version" };
     }
     if (res.status === 412) return { status: "conflict" };

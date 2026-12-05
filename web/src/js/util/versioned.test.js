@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { buildZoneLabel, buildZoneTooltip, createDraft, saveVersioned } from "./versioned.js";
+import {
+    buildZoneLabel,
+    buildZoneTooltip,
+    createDraft,
+    fetchVersioned,
+    saveVersioned,
+    strongEtag,
+} from "./versioned.js";
 
 // Minimal fake DOM: records text content and refuses any HTML parsing.
 function fakeDoc() {
@@ -70,5 +77,25 @@ describe("drafts", () => {
         };
         expect((await saveVersioned("api/zones", [], '"v1"', "pw")).status).toBe("conflict");
         expect(sent).toBe('"v1"');
+    });
+});
+
+describe("weak ETags added by a proxy (Cloudflare, gzip)", () => {
+    test("strongEtag removes the W/ prefix and refuses unquoted values", () => {
+        expect(strongEtag('"abc"')).toBe('"abc"');
+        expect(strongEtag('W/"abc"')).toBe('"abc"');
+        expect(strongEtag("abc")).toBe(null);
+        expect(strongEtag(null)).toBe(null);
+    });
+    test("a weak ETag received on load can still be used to save", async () => {
+        globalThis.fetch = async () => new Response("[]", { status: 200, headers: { ETag: 'W/"v1"' } });
+        const snap = await fetchVersioned("api/waypoints");
+        expect(snap.etag).toBe('"v1"');
+    });
+    test("after a save, the version from the JSON body wins over a weakened header", async () => {
+        globalThis.fetch = async () =>
+            new Response('{"ok":true,"etag":"\\"v2\\""}', { status: 200, headers: { ETag: 'W/"v2"' } });
+        const res = await saveVersioned("api/waypoints", [], '"v1"', "pw");
+        expect(res).toEqual({ status: "ok", etag: '"v2"' });
     });
 });
