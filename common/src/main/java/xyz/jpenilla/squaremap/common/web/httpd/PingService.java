@@ -37,6 +37,9 @@ final class PingService {
         this.activePings.removeIf(p -> ((Number) p.getOrDefault("time", 0L)).longValue() < cutoff);
         if (this.cooldownByIp.size() > MAX_TRACKED_IPS) {
             this.cooldownByIp.entrySet().removeIf(e -> now - e.getValue() > PING_COOLDOWN_MS);
+            if (this.cooldownByIp.size() > MAX_TRACKED_IPS) {
+                this.cooldownByIp.clear(); // keep memory bounded even if every address is new
+            }
         }
     }
 

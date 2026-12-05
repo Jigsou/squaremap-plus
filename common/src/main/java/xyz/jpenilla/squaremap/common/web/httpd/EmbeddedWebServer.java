@@ -12,6 +12,7 @@ import io.undertow.server.handlers.resource.ResourceHandler;
 import io.undertow.server.handlers.resource.ResourceManager;
 import io.undertow.util.ETag;
 import io.undertow.util.Headers;
+import io.undertow.util.HttpString;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -27,6 +28,7 @@ import xyz.jpenilla.squaremap.common.util.Exceptions;
 import xyz.jpenilla.squaremap.common.web.WebJsonStore;
 
 public final class EmbeddedWebServer {
+    private static final HttpString X_CONTENT_TYPE_OPTIONS = new HttpString("X-Content-Type-Options");
     private static final boolean DEV_FRONTEND = Boolean.getBoolean("squaremap.devFrontend");
     private static final String FRONTEND_PATH = System.getProperty("squaremap.frontendPath");
     private static ViteRunner VITE_RUNNER;
@@ -59,6 +61,8 @@ public final class EmbeddedWebServer {
     private static Undertow buildUndertow(final ResourceHandler resourceHandler) {
         return Undertow.builder()
             .setServerOption(UndertowOptions.ENABLE_HTTP2, true)
+            // A client that sends its request very slowly would keep a connection busy for ever.
+            .setServerOption(UndertowOptions.REQUEST_PARSE_TIMEOUT, 30_000)
             .addHttpListener(Config.HTTPD_PORT, Config.HTTPD_BIND)
             .setHandler(createHttpHandler(resourceHandler))
             .build();
@@ -97,6 +101,8 @@ public final class EmbeddedWebServer {
         final ProxyHandler finalProxyHandler = devProxyHandler;
 
         return exchange -> {
+            // Browsers must not guess a different file type than the one we announce.
+            exchange.getResponseHeaders().put(X_CONTENT_TYPE_OPTIONS, "nosniff");
             if (exchange.getRequestHeaders().contains(Headers.IF_NONE_MATCH)) {
                 exchange.getRequestHeaders().remove(Headers.IF_MODIFIED_SINCE);
             }

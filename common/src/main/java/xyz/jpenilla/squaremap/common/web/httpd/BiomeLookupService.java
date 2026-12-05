@@ -6,11 +6,15 @@ import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -24,6 +28,7 @@ final class BiomeLookupService {
     private static final int CACHE_MAX = 2048;
     private static final long BIOME_TIMEOUT_MS = 250L;
 
+    private final ThreadPoolExecutor lookupPool = createLookupPool();
     private final ConcurrentHashMap<String, long[]> rateByIp = new ConcurrentHashMap<>();
     private final Map<String, String> cache = Collections.synchronizedMap(
         new LinkedHashMap<>(256, 0.75f, true) {
@@ -34,10 +39,27 @@ final class BiomeLookupService {
         }
     );
 
+    private static ThreadPoolExecutor createLookupPool() {
+        final AtomicInteger counter = new AtomicInteger();
+        final ThreadPoolExecutor pool = new ThreadPoolExecutor(
+            4, 4, 30L, TimeUnit.SECONDS, new ArrayBlockingQueue<>(128),
+            runnable -> {
+                final Thread thread = new Thread(runnable, "squaremap-biome-lookup-" + counter.incrementAndGet());
+                thread.setDaemon(true);
+                return thread;
+            }
+        );
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
+
     private boolean isRateLimited(final String ip) {
         final long now = System.currentTimeMillis();
         if (this.rateByIp.size() > MAX_TRACKED_IPS) {
             this.rateByIp.entrySet().removeIf(e -> now - e.getValue()[0] > RATE_WINDOW_MS);
+            if (this.rateByIp.size() > MAX_TRACKED_IPS) {
+                this.rateByIp.clear(); // keep memory bounded even if every address is new
+            }
         }
         final long[] state = this.rateByIp.compute(ip, (k, cur) -> {
             if (cur == null || now - cur[0] > RATE_WINDOW_MS) {
@@ -55,18 +77,33 @@ final class BiomeLookupService {
     }
 
     void handleGet(final HttpServerExchange exchange, final @Nullable ServerAccess access) {
-        // Never block an IO thread: move to a worker thread first (before the rate limiter, so a request is counted once).
-        if (exchange.isInIoThread()) {
-            exchange.dispatch(() -> this.handleGet(exchange, access));
-            return;
-        }
         exchange.getResponseHeaders().put(Headers.CONTENT_TYPE, "application/json; charset=utf-8");
         exchange.getResponseHeaders().put(Headers.CACHE_CONTROL, "no-cache");
+        // Counting a request is cheap and never waits, so it is done right here (once per request).
         if (this.isRateLimited(AdminAuthService.clientIp(exchange))) {
             exchange.setStatusCode(429);
             exchange.getResponseSender().send("{\"biome\":\"\"}");
             return;
         }
+        if (exchange.isInIoThread()) {
+            // The lookup waits for the Minecraft thread (up to 250 ms). Do that waiting on our own small pool, so
+            // slow lookups can never use up the Undertow workers that also serve the map tiles.
+            exchange.dispatch(
+                task -> {
+                    try {
+                        this.lookupPool.execute(task);
+                    } catch (final RejectedExecutionException e) {
+                        exchange.getConnection().getWorker().execute(task); // our queue is full: use a normal worker
+                    }
+                },
+                () -> this.lookup(exchange, access)
+            );
+            return;
+        }
+        this.lookup(exchange, access);
+    }
+
+    private void lookup(final HttpServerExchange exchange, final @Nullable ServerAccess access) {
         final Map<String, Deque<String>> params = exchange.getQueryParameters();
         final String worldParam = firstParam(params, "world");
         final String xParam = firstParam(params, "x");
