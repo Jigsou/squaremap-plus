@@ -71,4 +71,22 @@ class AdminDataValidatorTest {
         assertFalse(AdminAuthService.isLegacyDefault("changeme1"));
         assertFalse(AdminAuthService.isLegacyDefault(null));
     }
+
+    @Test
+    void refusesColorsThatAreNotPlainHex() {
+        final String css = "red;background:url(https://example.invalid/x)";
+        assertNotNull(AdminDataValidator.validateWaypoints(arr(
+            "[{\"name\":\"A\",\"world\":\"w\",\"x\":1,\"z\":1,\"color\":\"" + css + "\"}]")));
+        assertNotNull(AdminDataValidator.validateZones(arr(
+            "[{\"name\":\"Z\",\"world\":\"w\",\"color\":\"" + css + "\",\"points\":[[0,0],[1,0],[0,1]]}]")));
+    }
+
+    @Test
+    void acceptsHexColorsAndOldDataWithoutColor() {
+        assertNull(AdminDataValidator.validateWaypoints(arr(
+            "[{\"name\":\"A\",\"world\":\"w\",\"x\":1,\"z\":1,\"color\":\"#ffaa00\"},"
+                + "{\"name\":\"B\",\"world\":\"w\",\"x\":1,\"z\":1,\"color\":\"#fa0\"},"
+                + "{\"name\":\"C\",\"world\":\"w\",\"x\":1,\"z\":1,\"color\":\"\"},"
+                + "{\"name\":\"D\",\"world\":\"w\",\"x\":1,\"z\":1}]")));
+    }
 }

@@ -3,6 +3,7 @@ package xyz.jpenilla.squaremap.common.web.httpd;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.util.regex.Pattern;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
 /** Validates waypoint and zone lists before they are written to disk. */
@@ -11,6 +12,8 @@ final class AdminDataValidator {
     static final int MAX_WORLD_LENGTH = 256;
     static final int MAX_TEXT_LENGTH = 1024;
     static final int MAX_ZONE_POINTS = 4096;
+    /** #rgb, #rgba, #rrggbb or #rrggbbaa. Anything else could add CSS (for example a remote image) in the page. */
+    private static final Pattern HEX_COLOR = Pattern.compile("#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})");
 
     private AdminDataValidator() {
     }
@@ -36,6 +39,9 @@ final class AdminDataValidator {
             }
             if (err == null) {
                 err = optionalStrings(o, "id", "icon", "color", "description");
+            }
+            if (err == null) {
+                err = optionalColor(o);
             }
             if (err == null && o.has("visible") && !o.get("visible").isJsonNull()
                 && !(o.get("visible").isJsonPrimitive() && o.get("visible").getAsJsonPrimitive().isBoolean())) {
@@ -63,6 +69,9 @@ final class AdminDataValidator {
             }
             if (err == null) {
                 err = optionalStrings(o, "id", "color");
+            }
+            if (err == null) {
+                err = optionalColor(o);
             }
             if (err == null) {
                 err = validatePoints(o.get("points"));
@@ -127,6 +136,16 @@ final class AdminDataValidator {
             }
         }
         return null;
+    }
+
+    /** The color, when present, must be a plain hex color (an empty text is still accepted for old data). */
+    private static @Nullable String optionalColor(final JsonObject o) {
+        final JsonElement el = o.get("color");
+        if (el == null || el.isJsonNull()) {
+            return null;
+        }
+        final String value = el.getAsString();
+        return value.isEmpty() || HEX_COLOR.matcher(value).matches() ? null : "color must be a hex color like #ffaa00";
     }
 
     static boolean isFiniteNumber(final @Nullable JsonElement el) {
