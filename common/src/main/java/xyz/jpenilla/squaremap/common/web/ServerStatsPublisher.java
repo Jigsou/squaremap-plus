@@ -14,6 +14,9 @@ import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
 import org.checkerframework.framework.qual.DefaultQualifier;
 import xyz.jpenilla.squaremap.common.SquaremapDirectories;
+import xyz.jpenilla.squaremap.common.config.ConfigManager;
+import xyz.jpenilla.squaremap.common.config.WorldConfig;
+import xyz.jpenilla.squaremap.common.player.AbstractPlayerManager;
 import xyz.jpenilla.squaremap.common.server.ServerAccess;
 import xyz.jpenilla.squaremap.common.util.Json;
 import xyz.jpenilla.squaremap.common.util.concurrent.GlobalBackgroundExecutor;
@@ -26,6 +29,8 @@ public final class ServerStatsPublisher implements Runnable {
     private final SquaremapDirectories directories;
     private final WebJsonStore jsonStore;
     private final GlobalBackgroundExecutor executor;
+    private final ConfigManager configManager;
+    private final AbstractPlayerManager playerManager;
     private @Nullable Map<String, Object> lastData = null;
 
     @Inject
@@ -33,12 +38,16 @@ public final class ServerStatsPublisher implements Runnable {
         final ServerAccess serverAccess,
         final SquaremapDirectories directories,
         final WebJsonStore jsonStore,
-        final GlobalBackgroundExecutor executor
+        final GlobalBackgroundExecutor executor,
+        final ConfigManager configManager,
+        final AbstractPlayerManager playerManager
     ) {
         this.serverAccess = serverAccess;
         this.directories = directories;
         this.jsonStore = jsonStore;
         this.executor = executor;
+        this.configManager = configManager;
+        this.playerManager = playerManager;
     }
 
     @Override
@@ -77,7 +86,12 @@ public final class ServerStatsPublisher implements Runnable {
             worldStats.put("loaded_chunks", loadedChunks);
             worlds.put(WorldIdentifiers.webName(world), worldStats);
 
+            final WorldConfig worldConfig = this.configManager.worldConfig(world);
             for (final ServerPlayer player : world.players()) {
+                // Same rule as players.json: a hidden, spectating or invisible player must not show up here either.
+                if (PlayerDataPublisher.hiddenFromMap(worldConfig, this.playerManager, player)) {
+                    continue;
+                }
                 final ServerStatsCounter counter = player.getStats();
                 final Map<String, Object> pStats = new HashMap<>();
                 pStats.put("name", player.getGameProfile().name());

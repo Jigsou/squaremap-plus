@@ -104,16 +104,7 @@ public final class PlayerDataPublisher implements Runnable {
                 onlineUuids.add(uuid);
                 final long startMs = this.sessionStartTimes.computeIfAbsent(uuid, k -> nowMs);
 
-                if (worldConfig.PLAYER_TRACKER_HIDE_SPECTATORS && player.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
-                    return;
-                }
-                if (worldConfig.PLAYER_TRACKER_HIDE_INVISIBLE && player.isInvisible()) {
-                    return;
-                }
-                if (worldConfig.PLAYER_TRACKER_HIDE_MAP_INVISIBILITY_EQUIPMENT && hasMapInvisibilityItemEquipped(player)) {
-                    return;
-                }
-                if (this.playerManager.hidden(player) || this.playerManager.otherwiseHidden(player)) {
+                if (hiddenFromMap(worldConfig, this.playerManager, player)) {
                     return;
                 }
                 final boolean hideMapPosition = AdminWaypointsHandler.isHideSneaking() && (player.isShiftKeyDown() || player.isCrouching());
@@ -157,6 +148,20 @@ public final class PlayerDataPublisher implements Runnable {
         map.put("max", this.serverAccess.maxPlayers());
 
         return map;
+    }
+
+    /** True when this player must not appear anywhere on the public map (players.json and stats.json). */
+    static boolean hiddenFromMap(final WorldConfig worldConfig, final AbstractPlayerManager playerManager, final ServerPlayer player) {
+        if (worldConfig.PLAYER_TRACKER_HIDE_SPECTATORS && player.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
+            return true;
+        }
+        if (worldConfig.PLAYER_TRACKER_HIDE_INVISIBLE && player.isInvisible()) {
+            return true;
+        }
+        if (worldConfig.PLAYER_TRACKER_HIDE_MAP_INVISIBILITY_EQUIPMENT && hasMapInvisibilityItemEquipped(player)) {
+            return true;
+        }
+        return playerManager.hidden(player) || playerManager.otherwiseHidden(player);
     }
 
     private static String biomeName(final ServerLevel world, final ServerPlayer player) {
