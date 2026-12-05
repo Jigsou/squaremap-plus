@@ -326,6 +326,10 @@ class Sidebar {
         this.refreshStats(statsDiv, playerSelect, playerStatsDiv);
 
         this.keyHandler = (e) => {
+            // Browser shortcuts (Ctrl+F, Ctrl+R, Cmd+M...) must not trigger map shortcuts.
+            if (e.ctrlKey || e.metaKey || e.altKey) {
+                return;
+            }
             const tag = e.target?.tagName;
             if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") {
                 return;
