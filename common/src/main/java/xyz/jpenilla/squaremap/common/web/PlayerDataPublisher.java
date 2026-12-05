@@ -130,7 +130,9 @@ public final class PlayerDataPublisher implements Runnable {
                 playerEntry.put("ping", player.connection.latency());
                 playerEntry.put("session_seconds", Math.max(0L, (nowMs - startMs) / 1000L));
                 playerEntry.put("xp_level", player.experienceLevel);
-                playerEntry.put("biome", biomeName(world, player));
+                if (!hideMapPosition) {
+                    playerEntry.put("biome", biomeName(world, player));
+                }
                 if (worldConfig.PLAYER_TRACKER_ENABLED && !hideMapPosition) {
                     playerEntry.put("x", Mth.floor(playerLoc.x()));
                     playerEntry.put("y", Mth.floor(playerLoc.y()));
