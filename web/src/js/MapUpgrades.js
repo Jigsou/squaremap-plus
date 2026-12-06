@@ -22,8 +22,9 @@ class MapUpgrades {
         this.tickCounter = 0;
 
         initMobileDoubleTap({ isDrawingZone: () => this.zones.drawingZone });
-        this.initSettingsObserver();
-        this.initAdminObserver();
+        // The menu is built before this class, so its Settings tab and admin box are already in the page.
+        this.injectSettingsToggles();
+        injectAdminPanel({ zones: this.zones, pings: this.pings });
         this.chatBar = new ChatBroadcastBar();
         initEnterToSubmit({ onZoneNameEnter: () => this.zones.finishZoneFromKeyboard(false) });
 
@@ -32,42 +33,13 @@ class MapUpgrades {
     }
 
     // Day/night and off-screen switches in the Settings tab.
-    initSettingsObserver() {
-        let obs = null;
-        const tryInject = () => {
-            const container = document.getElementById("settings-content");
-            if (!container) {
-                return;
-            }
-            if (!document.getElementById("mc-day-night-toggle")) {
-                container.appendChild(this.dayNight.buildToggleLabel());
-                container.appendChild(this.offscreen.buildToggleLabel());
-            }
-            if (obs) {
-                obs.disconnect();
-                obs = null;
-            }
-        };
-        obs = new MutationObserver(tryInject);
-        obs.observe(document.body, { childList: true, subtree: true });
-        tryInject();
-    }
-
-    // Zone and ping tools in the admin editor of the Settings tab.
-    initAdminObserver() {
-        let obs = null;
-        const tryInject = () => {
-            if (!injectAdminPanel({ zones: this.zones, pings: this.pings })) {
-                return;
-            }
-            if (obs) {
-                obs.disconnect();
-                obs = null;
-            }
-        };
-        obs = new MutationObserver(tryInject);
-        obs.observe(document.body, { childList: true, subtree: true });
-        tryInject();
+    injectSettingsToggles() {
+        const container = document.getElementById("settings-content");
+        if (!container || document.getElementById("mc-day-night-toggle")) {
+            return;
+        }
+        container.appendChild(this.dayNight.buildToggleLabel());
+        container.appendChild(this.offscreen.buildToggleLabel());
     }
 
     tick() {

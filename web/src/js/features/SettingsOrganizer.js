@@ -81,8 +81,12 @@ export class SettingsOrganizer {
             }
         };
 
-        obs = new MutationObserver(organize);
-        obs.observe(document.body, { childList: true, subtree: true });
+        // The layer toggles are added to the Settings list after the first world is loaded, so watch that list only.
+        const list = document.getElementById("settings-content");
+        if (list) {
+            obs = new MutationObserver(organize);
+            obs.observe(list, { childList: true });
+        }
         organize();
     }
 }

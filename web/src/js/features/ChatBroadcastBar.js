@@ -4,7 +4,6 @@ import { getAdminPassword, isAdminLoggedIn } from "./adminAccess.js";
 /* The "Broadcast as [Server]" input under the chat box, visible only to a logged-in admin. */
 export class ChatBroadcastBar {
     constructor() {
-        let obs = null;
         const tryInject = () => {
             const chatBox = document.getElementById("mc-chat-box");
             if (!chatBox) {
@@ -62,13 +61,8 @@ export class ChatBroadcastBar {
                 };
             }
             bar.style.display = isAdminLoggedIn() ? "flex" : "none";
-            if (obs) {
-                obs.disconnect();
-                obs = null;
-            }
         };
-        obs = new MutationObserver(tryInject);
-        obs.observe(document.body, { childList: true, subtree: true });
+        // Called on every map tick: builds the bar once the chat box exists and shows it only to a logged-in admin.
         this.update = tryInject;
         tryInject();
     }

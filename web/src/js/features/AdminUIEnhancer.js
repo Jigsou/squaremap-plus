@@ -65,7 +65,6 @@ export class AdminUIEnhancer {
     }
 
     initAdminLayoutOrganization() {
-        let obs = null;
         const organize = () => {
             const editor = document.querySelector(".mc-admin-editor");
             const upgrades = document.getElementById("mc-admin-upgrades");
@@ -111,15 +110,9 @@ export class AdminUIEnhancer {
                 subhead.textContent = "Waypoints";
                 editor.insertBefore(subhead, wpName);
             }
-
-            if (obs) {
-                obs.disconnect();
-                obs = null;
-            }
         };
 
-        obs = new MutationObserver(organize);
-        obs.observe(document.body, { childList: true, subtree: true });
+        // The admin box and the zone/ping tools were added before this class runs.
         organize();
     }
 

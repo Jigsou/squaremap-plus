@@ -30,27 +30,15 @@ export class ZonesToggle {
     }
 
     injectSetting() {
-        let obs = null;
-        const tryInject = () => {
-            const container = document.getElementById("settings-content");
-            if (!container) {
-                return;
-            }
-            if (!document.getElementById("mc-zones-visible-toggle")) {
-                const label = document.createElement("label");
-                label.innerHTML = `<input type="checkbox" id="mc-zones-visible-toggle" ${this.visible ? "checked" : ""}> Show territory zones`;
-                label.querySelector("input").addEventListener("change", (e) => {
-                    this.setVisible(e.target.checked);
-                });
-                container.appendChild(label);
-            }
-            if (obs) {
-                obs.disconnect();
-                obs = null;
-            }
-        };
-        obs = new MutationObserver(tryInject);
-        obs.observe(document.body, { childList: true, subtree: true });
-        tryInject();
+        const container = document.getElementById("settings-content");
+        if (!container || document.getElementById("mc-zones-visible-toggle")) {
+            return;
+        }
+        const label = document.createElement("label");
+        label.innerHTML = `<input type="checkbox" id="mc-zones-visible-toggle" ${this.visible ? "checked" : ""}> Show territory zones`;
+        label.querySelector("input").addEventListener("change", (e) => {
+            this.setVisible(e.target.checked);
+        });
+        container.appendChild(label);
     }
 }

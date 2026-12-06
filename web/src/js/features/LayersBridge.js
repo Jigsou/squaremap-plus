@@ -53,9 +53,12 @@ export class LayersBridge {
             );
         };
 
-        // Re-sync whenever Leaflet rebuilds its overlays (e.g. on world switch)
-        const obs = new MutationObserver(sync);
-        obs.observe(document.body, { childList: true, subtree: true });
+        // Re-sync whenever Leaflet rebuilds its overlays (e.g. on world switch). Leaflet empties and refills
+        // this one list each time, so only the list is watched, not the whole page.
+        const overlays = document.querySelector(".leaflet-control-layers-overlays");
+        if (overlays) {
+            new MutationObserver(sync).observe(overlays, { childList: true });
+        }
         sync();
     }
 
