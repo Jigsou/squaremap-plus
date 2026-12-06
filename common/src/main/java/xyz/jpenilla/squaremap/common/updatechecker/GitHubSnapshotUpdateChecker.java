@@ -28,7 +28,7 @@ record GitHubSnapshotUpdateChecker(Logger logger, String githubRepo, String curr
                         .replace("<branch>", this.branch)
                         .replace("<behind>", String.valueOf(behind.result()))
                 );
-                this.logger.info(Messages.UPDATE_CHECKER_DOWNLOAD_DEV_BUILDS.replace("<link>", "https://jenkins.jpenilla.xyz/job/squaremap/"));
+                this.logger.info(Messages.UPDATE_CHECKER_DOWNLOAD_DEV_BUILDS.replace("<link>", "https://github.com/Jigsou/squaremap-plus/releases"));
             }
             case Distance.Failure failure -> this.logger.warn("Error obtaining version information", failure.reason());
             case Distance.Ahead $ -> this.logger.info("Commit '{}' is ahead of branch '{}', local build?", this.gitHash, this.branch);

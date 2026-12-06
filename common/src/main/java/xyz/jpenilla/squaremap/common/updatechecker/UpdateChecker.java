@@ -13,7 +13,7 @@ import xyz.jpenilla.squaremap.common.util.SquaremapJarAccess;
 
 @DefaultQualifier(NonNull.class)
 public record UpdateChecker(Logger logger) {
-    private static final String GITHUB_REPO = "jpenilla/squaremap";
+    private static final String GITHUB_REPO = "Jigsou/squaremap-plus";
     private static final String MODRINTH_PROJECT = "PFb7ZqK6";
     static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
     static final int MAX_RESPONSE_SIZE = 2 * 1024 * 1024;
@@ -51,6 +51,6 @@ public record UpdateChecker(Logger logger) {
     }
 
     static String userAgent(final String currentVersion) {
-        return "squaremap/%s (https://github.com/jpenilla/squaremap)".formatted(currentVersion);
+        return "squaremap-plus/%s (https://github.com/Jigsou/squaremap-plus)".formatted(currentVersion);
     }
 }
