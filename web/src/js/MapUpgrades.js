@@ -295,7 +295,7 @@ class MapUpgrades {
     }
 
     initMobileDoubleTap() {
-        // Mobile double-tap opens the context menu instead of zooming
+        // Mobile double-tap opens the context menu instead of zooming (not while a zone is being drawn)
         const mapEl = document.getElementById("map");
         if (!mapEl) {
             return;
@@ -316,6 +316,10 @@ class MapUpgrades {
                 if (dt > 0 && dt < 320 && dist < 35) {
                     e.preventDefault();
                     lastTapTime = 0;
+                    if (this.drawingZone) {
+                        // While a zone is drawn the second tap of a double-tap is ignored: no menu, no extra point.
+                        return;
+                    }
                     const rect = mapEl.getBoundingClientRect();
                     const containerPoint = L.point(touch.clientX - rect.left, touch.clientY - rect.top);
                     const latlng = S.map.containerPointToLatLng(containerPoint);
