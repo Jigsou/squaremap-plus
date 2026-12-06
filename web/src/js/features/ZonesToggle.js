@@ -10,7 +10,7 @@ export class ZonesToggle {
     }
 
     applyVisibility() {
-        const group = S.upgrades?.zoneLayerGroup;
+        const group = S.upgrades?.zones?.zoneLayerGroup;
         if (!group) {
             return;
         }

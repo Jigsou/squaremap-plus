@@ -30,7 +30,7 @@ export class ContextMenuEnhancer {
             if (!btn) {
                 return;
             }
-            const lastPingAt = S.upgrades?.lastPingAt || 0;
+            const lastPingAt = S.upgrades?.pings?.lastPingAt || 0;
             const remaining = PING_COOLDOWN_MS - (Date.now() - lastPingAt);
             if (remaining > 0) {
                 btn.textContent = `● Ping here (${Math.ceil(remaining / 1000)}s)`;
