@@ -164,6 +164,8 @@ class MapFeatures {
         const closeBtn = document.createElement("button");
         closeBtn.type = "button";
         closeBtn.className = "mc-icon-btn";
+        closeBtn.title = "Close chat";
+        closeBtn.setAttribute("aria-label", "Close chat");
         closeBtn.textContent = "✕";
         closeBtn.addEventListener("click", () => {
             this.chatBox.classList.remove("open");
@@ -456,17 +458,6 @@ class MapFeatures {
         authStatus.className = "mc-shortcuts-hint";
         authStatus.style.display = "none";
 
-        // Check if password is still default ("changeme")
-        void fetch("api/admin/settings", { cache: "no-store" })
-            .then((r) => (r.ok ? r.json() : null))
-            .then((cfg) => {
-                if (cfg && cfg.isDefault) {
-                    authStatus.textContent = "Default: changeme";
-                    authStatus.style.display = "block";
-                }
-            })
-            .catch(() => {});
-
         unlockBtn.addEventListener("click", async () => {
             const pwd = passInput.value;
             if (!pwd) return;
@@ -484,11 +475,6 @@ class MapFeatures {
                     this.adminEditorBox.style.display = "flex";
                     if (typeof data.hideSneaking === "boolean" && this.hideSneakingCb) {
                         this.hideSneakingCb.checked = data.hideSneaking;
-                    }
-                    if (data.isDefault && this.pwdBox && this.pwdChangeHint) {
-                        this.pwdBox.style.display = "flex";
-                        this.pwdChangeHint.textContent = "First login: set a new admin password";
-                        this.pwdChangeHint.style.color = "#ffaa00";
                     }
                     this.renderAdminList();
                 } else {
@@ -556,6 +542,7 @@ class MapFeatures {
         keyBtn.type = "button";
         keyBtn.className = "mc-icon-btn";
         keyBtn.title = "Change admin password";
+        keyBtn.setAttribute("aria-label", "Change admin password");
         keyBtn.innerHTML = KEY_ICON_SVG;
         keyBtn.addEventListener("click", () => {
             const visible = this.pwdBox.style.display === "flex";
@@ -903,6 +890,8 @@ class MapFeatures {
             const delBtn = document.createElement("button");
             delBtn.type = "button";
             delBtn.className = "mc-mini-del";
+            delBtn.title = "Delete waypoint";
+            delBtn.setAttribute("aria-label", "Delete waypoint");
             delBtn.textContent = "✕";
             delBtn.addEventListener("click", () => {
                 if (window.confirm(`Delete the waypoint "${wp.name}" for everyone?`)) {

@@ -91,6 +91,7 @@ class Sidebar {
         this.toggleButton.id = "sidebar-toggle";
         this.toggleButton.type = "button";
         this.toggleButton.title = "Toggle menu (M)";
+        this.toggleButton.setAttribute("aria-label", "Toggle menu");
         this.toggleButton.addEventListener("click", (e) => {
             e.stopPropagation();
             if (this.isOpen) {
@@ -105,6 +106,7 @@ class Sidebar {
         this.gearBtn.id = "mc-settings-fab";
         this.gearBtn.type = "button";
         this.gearBtn.title = "Settings & Admin";
+        this.gearBtn.setAttribute("aria-label", "Settings and admin");
         this.gearBtn.textContent = "⚙";
         this.gearBtn.addEventListener("click", (e) => {
             e.stopPropagation();
@@ -154,6 +156,7 @@ class Sidebar {
         fsBtn.type = "button";
         fsBtn.className = "mc-icon-btn";
         fsBtn.title = "Fullscreen (F)";
+        fsBtn.setAttribute("aria-label", "Toggle fullscreen");
         fsBtn.textContent = "⛶";
         fsBtn.addEventListener("click", () => this.toggleFullscreen());
 

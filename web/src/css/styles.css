@@ -995,7 +995,8 @@ div.leaflet-control-layers.coordinates {
 }
 .mc-input:focus,
 .mc-select:focus {
-    outline: none;
+    outline: 2px solid #55aa55;
+    outline-offset: 1px;
     border-color: #55aa55;
 }
 .mc-wp-icon-preview {

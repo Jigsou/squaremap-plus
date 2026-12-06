@@ -1287,11 +1287,13 @@ class MapUpgrades {
             editBtn.type = "button";
             editBtn.className = "mc-mini-edit";
             editBtn.title = "Edit zone";
+            editBtn.setAttribute("aria-label", "Edit zone");
             editBtn.textContent = "✎";
             const delBtn = document.createElement("button");
             delBtn.type = "button";
             delBtn.className = "mc-mini-del";
             delBtn.title = "Delete zone";
+            delBtn.setAttribute("aria-label", "Delete zone");
             delBtn.textContent = "✕";
             actions.append(editBtn, delBtn);
             row.append(buildZoneLabel(document, z), actions);
