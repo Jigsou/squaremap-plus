@@ -3,7 +3,6 @@ package xyz.jpenilla.squaremap.common.updatechecker;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.jar.Manifest;
-import net.minecraft.SharedConstants;
 import org.apache.logging.log4j.Logger;
 import org.checkerframework.checker.nullness.qual.NonNull;
 import org.checkerframework.checker.nullness.qual.Nullable;
@@ -14,7 +13,6 @@ import xyz.jpenilla.squaremap.common.util.SquaremapJarAccess;
 @DefaultQualifier(NonNull.class)
 public record UpdateChecker(Logger logger) {
     private static final String GITHUB_REPO = "Jigsou/squaremap-plus";
-    private static final String MODRINTH_PROJECT = "PFb7ZqK6";
     static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
     static final int MAX_RESPONSE_SIZE = 2 * 1024 * 1024;
     static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
@@ -41,12 +39,7 @@ public record UpdateChecker(Logger logger) {
                 manifest.getMainAttributes().getValue("squaremap-branch")
             ).checkVersion();
         } else {
-            new ModrinthUpdateChecker(
-                this.logger,
-                MODRINTH_PROJECT,
-                currentVersion,
-                SharedConstants.getCurrentVersion().name()
-            ).checkVersion();
+            new GitHubReleaseUpdateChecker(this.logger, GITHUB_REPO, currentVersion).checkVersion();
         }
     }
 
