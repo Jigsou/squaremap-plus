@@ -114,7 +114,9 @@ export class OffscreenIndicators {
                 this.pills.set(player.uuid, entry);
             }
 
-            entry.btn.style.left = `${ex}px`;
+            // keep the whole pill on screen, whatever the width of the name
+            const halfWidth = Math.ceil(entry.btn.offsetWidth / 2) + 4;
+            entry.btn.style.left = `${Math.min(size.x - halfWidth, Math.max(halfWidth, ex))}px`;
             entry.btn.style.top = `${ey}px`;
             entry.btn.title = `${player.name} — click to center`;
             entry.ring.style.transform = `rotate(${deg}deg)`;

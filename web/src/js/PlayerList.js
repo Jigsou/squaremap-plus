@@ -36,6 +36,14 @@ class PlayerList {
         this.recenterQueued = false;
         this.label = json.player_list_label;
         S.map.createPane("nameplate").style.zIndex = 1000;
+        // Leaflet picks the side of a label ("auto") only when it is placed, so place it again after the view moved
+        S.map.on("moveend zoomend", () => {
+            for (const player of this.players.values()) {
+                if (player.tooltip.options.direction === "auto") {
+                    player.tooltip.update();
+                }
+            }
+        });
 
         S.map.on("zoomstart", () => {
             this.isZooming = true;

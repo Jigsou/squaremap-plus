@@ -88,7 +88,8 @@ class Player {
         this.dimension = json.dimension;
         this.tooltip = L.tooltip({
             permanent: true,
-            direction: "right",
+            // on a phone the label flips to the left of the player on the right half of the screen, so it stays visible
+            direction: window.matchMedia("(max-width: 768px), (pointer: coarse)").matches ? "auto" : "right",
             offset: [10, 0],
             pane: "nameplate",
             content: this.makeNameplateContent(json),
