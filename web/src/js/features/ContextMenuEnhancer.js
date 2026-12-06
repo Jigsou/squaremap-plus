@@ -55,7 +55,7 @@ export class ContextMenuEnhancer {
 
     initSafety() {
         const closeMenu = () => {
-            S.sidebar?.features?.hideContextMenu?.();
+            S.sidebar?.features?.contextMenu?.hide();
             this.stopPingCooldownTicker();
         };
         S.map.on("movestart zoomstart", closeMenu);

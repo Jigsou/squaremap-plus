@@ -218,10 +218,10 @@ export class ZoneEditor {
         const map = S.map;
         if (active) {
             const tools = S.sidebar?.tools;
-            const features = S.sidebar?.features;
+            const admin = S.sidebar?.features?.admin;
             if (tools?.measuring) tools.setMeasuring(false);
             if (tools?.pickingPortal) tools.setPickingPortal(false);
-            if (features?.pickingWaypoint) features.setPickingWaypoint(false);
+            if (admin?.pickingWaypoint) admin.setPickingWaypoint(false);
             if (!this.drawingZone && map.doubleClickZoom) {
                 this.dblClickZoomWasOn = map.doubleClickZoom.enabled();
                 map.doubleClickZoom.disable();

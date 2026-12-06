@@ -275,12 +275,12 @@ class Sidebar {
             }
         });
 
-        makeToggle("Chunk / Region grid", this.features.gridEnabled, (v) => {
-            this.features.setGridEnabled(v);
+        makeToggle("Chunk / Region grid", this.features.grid.enabled, (v) => {
+            this.features.grid.setEnabled(v);
         });
 
-        makeToggle("Show shared waypoints", this.features.waypointsVisible, (v) => {
-            this.features.setWaypointsVisible(v);
+        makeToggle("Show shared waypoints", this.features.shared.visible, (v) => {
+            this.features.shared.setVisible(v);
         });
 
         const intervalRow = document.createElement("div");
@@ -315,7 +315,7 @@ class Sidebar {
         settingsPanel.appendChild(this.settings.element);
 
         // Admin Waypoint Editor inside Settings panel
-        this.features.buildAdminSection(settingsPanel);
+        this.features.admin.build(settingsPanel);
 
         this.sidebar.appendChild(mapPanel);
         this.sidebar.appendChild(toolsPanel);
@@ -355,8 +355,8 @@ class Sidebar {
                 S.playerList?.followPlayerMarker(null);
                 if (this.tools.measuring) this.tools.setMeasuring(false);
                 if (this.tools.pickingPortal) this.tools.setPickingPortal(false);
-                if (this.features.pickingWaypoint) this.features.setPickingWaypoint(false);
-                this.features.hideContextMenu();
+                if (this.features.admin.pickingWaypoint) this.features.admin.setPickingWaypoint(false);
+                this.features.contextMenu.hide();
             } else if (e.key === "1" || e.key === "2" || e.key === "3") {
                 const idx = Number(e.key) - 1;
                 const worlds = S.worldList ? Array.from(S.worldList.worlds.values()) : [];
@@ -414,8 +414,8 @@ class Sidebar {
         }
         this.scaleLine.style.width = `${bestWidth}px`;
         this.scaleLabel.textContent = `${bestBlocks} blocks`;
-        this.features?.renderWaypoints();
-        this.features?.redrawGrid();
+        this.features?.shared.render();
+        this.features?.grid.redraw();
     }
     refreshStats(container, playerSelect, playerStatsDiv) {
         void fetchJSON("tiles/stats.json").then((json) => {

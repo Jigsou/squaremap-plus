@@ -22,9 +22,9 @@ export class AdminUIEnhancer {
     }
 
     initWaypointIconPreview() {
-        const features = S.sidebar?.features;
-        const select = features?.wpIconSelect;
-        const colorInput = features?.wpColorInput;
+        const admin = S.sidebar?.features?.admin;
+        const select = admin?.wpIconSelect;
+        const colorInput = admin?.wpColorInput;
         if (!select || !colorInput || !select.parentElement) {
             return;
         }
@@ -44,11 +44,11 @@ export class AdminUIEnhancer {
         colorInput.addEventListener("input", sync);
         colorInput.addEventListener("change", sync);
 
-        if (features.adminList) {
-            features.adminList.addEventListener("click", () => queueMicrotask(sync));
+        if (admin.adminList) {
+            admin.adminList.addEventListener("click", () => queueMicrotask(sync));
         }
-        if (features.wpSaveBtn) {
-            features.wpSaveBtn.addEventListener("click", () => setTimeout(sync, 250));
+        if (admin.wpSaveBtn) {
+            admin.wpSaveBtn.addEventListener("click", () => setTimeout(sync, 250));
         }
 
         sync();
@@ -104,7 +104,7 @@ export class AdminUIEnhancer {
                 togglesWrap.appendChild(allowPingsLabel);
             }
 
-            const wpName = S.sidebar?.features?.wpInputName;
+            const wpName = S.sidebar?.features?.admin?.wpInputName;
             if (wpName && !editor.querySelector(".mc-admin-wp-head")) {
                 const subhead = document.createElement("div");
                 subhead.className = "mc-admin-subhead mc-admin-wp-head";
@@ -124,15 +124,15 @@ export class AdminUIEnhancer {
     }
 
     initWaypointListIcons() {
-        const features = S.sidebar?.features;
-        const list = features?.adminList;
+        const admin = S.sidebar?.features?.admin;
+        const list = admin?.adminList;
         if (!list) {
             return;
         }
 
         const decorate = () => {
             const curWorld = S.worldList?.curWorld?.name;
-            const worldWaypoints = (features.waypoints || []).filter(
+            const worldWaypoints = (S.sidebar.features.shared.items || []).filter(
                 (wp) => !curWorld || wp.world === curWorld,
             );
             Array.from(list.children).forEach((row, idx) => {
