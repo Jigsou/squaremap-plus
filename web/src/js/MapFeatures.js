@@ -253,7 +253,8 @@ class MapFeatures {
             {
                 label: "Measure from here",
                 action: () => {
-                    this.sidebar.tools.setMeasuring(true);
+                    // Same as the Start Measuring button: the previous route is wiped first.
+                    this.sidebar.tools.startNewMeasurement();
                     this.sidebar.tools.onMapClick({ latlng });
                     this.sidebar.openTab("Tools");
                 },
