@@ -3,6 +3,9 @@
 A live web map for **Minecraft Fabric 26.3**, built on top of [squaremap](https://github.com/jpenilla/squaremap) and developed independently. It features a dark Minecraft-inspired UI, live server chat & admin broadcasts, shared waypoints & territory zones, real-time map pings, off-screen player indicators, hover biome lookup, visual day/night cycle, and interactive map tools.
 
 <img width="3838" height="1917" alt="image" src="https://github.com/user-attachments/assets/daffe902-7265-4ed2-bb10-02c684143f49" />
+<img width="445" height="693" alt="image" src="https://github.com/user-attachments/assets/1e9adc0c-1402-4588-90cf-3aa09c412221" /> <img width="2909" height="1928" alt="image" src="https://github.com/user-attachments/assets/8283a73e-c7a3-475b-be9a-bb8149664edb" />
+
+
 
 ---
 
