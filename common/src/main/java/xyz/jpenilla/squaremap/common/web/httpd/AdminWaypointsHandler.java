@@ -212,7 +212,6 @@ public final class AdminWaypointsHandler {
         final Map<String, Object> resp = new LinkedHashMap<>();
         resp.put("hideSneaking", hideSneaking);
         resp.put("allowPings", allowPings);
-        resp.put("isDefault", false);
         exchange.setStatusCode(200);
         exchange.getResponseSender().send(Json.gson().toJson(resp));
     }
@@ -314,7 +313,6 @@ public final class AdminWaypointsHandler {
         if (this.authService.isAuthorized(exchange)) {
             final Map<String, Object> resp = new LinkedHashMap<>();
             resp.put("ok", true);
-            resp.put("isDefault", false);
             resp.put("hideSneaking", hideSneaking);
             resp.put("allowPings", allowPings);
             exchange.setStatusCode(200);
