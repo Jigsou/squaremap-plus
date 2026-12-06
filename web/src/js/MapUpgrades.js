@@ -37,6 +37,8 @@ class MapUpgrades {
         this.zoneDraft = null;
         this.zoneLayerGroup = L.layerGroup().addTo(S.map);
         this.drawLayerGroup = L.layerGroup().addTo(S.map);
+        // The draggable dots of the zone being drawn (kept apart so that a drag is not interrupted by a redraw).
+        this.drawHandleGroup = L.layerGroup().addTo(S.map);
         this.pingLayerGroup = L.layerGroup().addTo(S.map);
         this.pingMarkers = new Map();
         this.offscreenPills = new Map();
@@ -759,7 +761,7 @@ class MapUpgrades {
         if (hint) {
             if (this.drawingZone) {
                 const keys = document.createElement("div");
-                keys.textContent = "Click the map to add points, Backspace to undo, Enter to finish, Esc to cancel.";
+                keys.textContent = "Click the map to add points, drag a point to move it, Backspace to undo, Enter to finish, Esc to cancel.";
                 const count = document.createElement("div");
                 count.textContent = n < 3 ? `Points: ${n} (at least 3 needed)` : `Points: ${n}`;
                 count.style.color = n < 3 ? "#ffaa00" : "#55ff55";
@@ -1001,6 +1003,51 @@ class MapUpgrades {
     }
 
     renderDrawPreview() {
+        this.renderDrawShapes();
+        this.renderDrawHandles();
+    }
+
+    // Moves one point of the zone being drawn or edited (snapped to a whole block).
+    moveDrawPoint(idx, latlng) {
+        if (idx < 0 || idx >= this.drawPoints.length) {
+            return;
+        }
+        const pt = S.toPoint(latlng);
+        this.drawPoints[idx] = [Math.round(pt.x), Math.round(pt.y)];
+        this.drawDirty = true;
+        this.renderDrawShapes();
+    }
+
+    // One dot per point. While drawing, a dot can be dragged to move its point.
+    renderDrawHandles() {
+        this.drawHandleGroup.clearLayers();
+        if (!this.isInDrawWorld()) {
+            return;
+        }
+        this.drawPoints.forEach(([x, z], idx) => {
+            const handle = L.marker(S.toLatLng(x, z), {
+                icon: L.divIcon({
+                    className: "mc-zone-handle-wrap",
+                    html: `<span class="mc-zone-handle${idx === 0 ? " mc-zone-handle-first" : ""}"></span>`,
+                    iconSize: [26, 26],
+                    iconAnchor: [13, 13],
+                }),
+                draggable: this.drawingZone,
+                keyboard: false,
+                zIndexOffset: 1000,
+            });
+            handle.on("drag", () => this.moveDrawPoint(idx, handle.getLatLng()));
+            handle.on("dragend", () => {
+                this.moveDrawPoint(idx, handle.getLatLng());
+                // Redrawn after the drag has fully ended, so the dot lands exactly on its block.
+                window.setTimeout(() => this.renderDrawHandles(), 0);
+            });
+            handle.addTo(this.drawHandleGroup);
+        });
+    }
+
+    // The zone outline, fill, closing side and side lengths (everything except the dots).
+    renderDrawShapes() {
         this.drawLayerGroup.clearLayers();
         this.drawCursorLine = null;
         this.updateZoneControls();
@@ -1055,17 +1102,6 @@ class MapUpgrades {
                 keyboard: false,
             }).addTo(this.drawLayerGroup);
         }
-        latlngs.forEach((ll, idx) => {
-            const first = idx === 0;
-            L.circleMarker(ll, {
-                radius: first ? 7 : 5,
-                color: "#000000",
-                weight: first ? 2 : 1.5,
-                fillColor: first ? "#55ff55" : "#ffdd55",
-                fillOpacity: 1,
-                interactive: false,
-            }).addTo(this.drawLayerGroup);
-        });
         this.updateDrawCursorLine();
     }
 
@@ -1104,6 +1140,7 @@ class MapUpgrades {
         this.drawDirty = false;
         this.zoneSaveRefused = false;
         this.drawLayerGroup.clearLayers();
+        this.drawHandleGroup.clearLayers();
         this.setZoneDrawing(false);
     }
 
@@ -1317,7 +1354,7 @@ class MapUpgrades {
                 this.setZoneDrawing(true);
                 this.setZoneStatus(
                     this.isInDrawWorld()
-                        ? "Editing: click to add points at the end, Backspace removes the last one, then Update."
+                        ? "Editing: drag a point to move it, click to add points at the end, Backspace removes the last one, then Update."
                         : "This zone is in another world: switch to it to see and change its points.",
                     "#aaaaaa",
                 );

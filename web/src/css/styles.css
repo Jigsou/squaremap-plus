@@ -340,6 +340,31 @@ div.leaflet-control-layers.coordinates {
 }
 
 /* Zone hover tooltip */
+/* Draggable dots of the zone being drawn or edited (26px wide so a finger can grab them) */
+.mc-zone-handle-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    cursor: grab;
+}
+.mc-zone-handle-wrap:active {
+    cursor: grabbing;
+}
+.mc-zone-handle {
+    width: 12px;
+    height: 12px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    border: 2px solid #000000;
+    background: #ffdd55;
+}
+.mc-zone-handle-first {
+    width: 14px;
+    height: 14px;
+    background: #55ff55;
+}
 .mc-zone-tooltip {
     background: rgba(20, 20, 20, 0.94) !important;
     color: #ffffff !important;
