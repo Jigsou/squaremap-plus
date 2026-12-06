@@ -38,6 +38,8 @@ public final class AdminWaypointsHandler {
     private final Path settingsFile;
     private final Path waypointsFile;
     private final Path zonesFile;
+    private final Path legacyWaypointsFile;
+    private final Path legacyZonesFile;
     private final VersionedJsonFile waypointsStore;
     private final VersionedJsonFile zonesStore;
 
@@ -46,8 +48,12 @@ public final class AdminWaypointsHandler {
         this.pingService = new PingService();
         this.biomeService = new BiomeLookupService();
         this.settingsFile = directories.dataDirectory().resolve("admin-settings.json");
-        this.waypointsFile = directories.webDirectory().resolve("tiles").resolve("waypoints.json");
-        this.zonesFile = directories.webDirectory().resolve("tiles").resolve("zones.json");
+        // Kept with the password and the settings, so that deleting or moving the web folder cannot erase them.
+        this.waypointsFile = directories.dataDirectory().resolve("waypoints.json");
+        this.zonesFile = directories.dataDirectory().resolve("zones.json");
+        // Where versions up to 2.3.1 kept them.
+        this.legacyWaypointsFile = directories.webDirectory().resolve("tiles").resolve("waypoints.json");
+        this.legacyZonesFile = directories.webDirectory().resolve("tiles").resolve("zones.json");
         this.waypointsStore = new VersionedJsonFile(this.waypointsFile);
         this.zonesStore = new VersionedJsonFile(this.zonesFile);
         this.ensureDataFiles();
@@ -83,14 +89,28 @@ public final class AdminWaypointsHandler {
                     allowPings = true;
                 }
             }
-            if (!Files.exists(this.waypointsFile)) {
-                AdminAuthService.writeAtomic(this.waypointsFile, "[]");
-            }
-            if (!Files.exists(this.zonesFile)) {
-                AdminAuthService.writeAtomic(this.zonesFile, "[]");
-            }
+            this.ensureListFile(this.waypointsFile, this.legacyWaypointsFile);
+            this.ensureListFile(this.zonesFile, this.legacyZonesFile);
         } catch (final IOException e) {
             Logging.logger().warn("Failed to initialize admin data files", e);
+        }
+    }
+
+    /** Creates the list file if needed: copied from its old place when that exists, otherwise an empty list. */
+    private void ensureListFile(final Path file, final Path legacyFile) throws IOException {
+        if (Files.exists(file)) {
+            return;
+        }
+        final AdminDataMigration.CopyResult result = AdminDataMigration.copyLegacyIfMissing(file, legacyFile);
+        switch (result) {
+            case COPIED -> Logging.logger().info(
+                "Copied {} to {}. The old file was left in place and can be deleted.", legacyFile, file
+            );
+            case OLD_FILE_INVALID -> {
+                Logging.logger().warn("Not copying {}: it does not hold a valid JSON list. It was left in place.", legacyFile);
+                AdminAuthService.writeAtomic(file, "[]");
+            }
+            default -> AdminAuthService.writeAtomic(file, "[]");
         }
     }
 
