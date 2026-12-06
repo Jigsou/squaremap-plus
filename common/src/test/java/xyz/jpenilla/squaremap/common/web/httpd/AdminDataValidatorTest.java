@@ -26,14 +26,14 @@ class AdminDataValidatorTest {
     void rejectsBadWaypoints() {
         final String[] bad = {
             "[1]",
-            "[{\"world\":\"w\",\"x\":1,\"z\":1}]",
-            "[{\"name\":\"  \",\"world\":\"w\",\"x\":1,\"z\":1}]",
-            "[{\"name\":5,\"world\":\"w\",\"x\":1,\"z\":1}]",
-            "[{\"name\":\"a\",\"world\":\"w\",\"x\":\"1\",\"z\":1}]",
-            "[{\"name\":\"a\",\"world\":\"w\",\"x\":1e999,\"z\":1}]",
-            "[{\"name\":\"a\",\"world\":\"w\",\"x\":NaN,\"z\":1}]",
-            "[{\"name\":\"a\",\"world\":\"w\",\"x\":1}]",
-            "[{\"name\":\"a\",\"world\":\"w\",\"x\":1,\"z\":1,\"visible\":\"yes\"}]",
+            "[{\"id\":\"a\",\"world\":\"w\",\"x\":1,\"z\":1}]",
+            "[{\"id\":\"a\",\"name\":\"  \",\"world\":\"w\",\"x\":1,\"z\":1}]",
+            "[{\"id\":\"a\",\"name\":5,\"world\":\"w\",\"x\":1,\"z\":1}]",
+            "[{\"id\":\"a\",\"name\":\"a\",\"world\":\"w\",\"x\":\"1\",\"z\":1}]",
+            "[{\"id\":\"a\",\"name\":\"a\",\"world\":\"w\",\"x\":1e999,\"z\":1}]",
+            "[{\"id\":\"a\",\"name\":\"a\",\"world\":\"w\",\"x\":NaN,\"z\":1}]",
+            "[{\"id\":\"a\",\"name\":\"a\",\"world\":\"w\",\"x\":1}]",
+            "[{\"id\":\"a\",\"name\":\"a\",\"world\":\"w\",\"x\":1,\"z\":1,\"visible\":\"yes\"}]",
         };
         for (final String json : bad) {
             assertNotNull(AdminDataValidator.validateWaypoints(arr(json)), json);
@@ -76,7 +76,7 @@ class AdminDataValidatorTest {
     void refusesColorsThatAreNotPlainHex() {
         final String css = "red;background:url(https://example.invalid/x)";
         assertNotNull(AdminDataValidator.validateWaypoints(arr(
-            "[{\"name\":\"A\",\"world\":\"w\",\"x\":1,\"z\":1,\"color\":\"" + css + "\"}]")));
+            "[{\"id\":\"a\",\"name\":\"A\",\"world\":\"w\",\"x\":1,\"z\":1,\"color\":\"" + css + "\"}]")));
         assertNotNull(AdminDataValidator.validateZones(arr(
             "[{\"name\":\"Z\",\"world\":\"w\",\"color\":\"" + css + "\",\"points\":[[0,0],[1,0],[0,1]]}]")));
     }
@@ -84,10 +84,10 @@ class AdminDataValidatorTest {
     @Test
     void acceptsHexColorsAndOldDataWithoutColor() {
         assertNull(AdminDataValidator.validateWaypoints(arr(
-            "[{\"name\":\"A\",\"world\":\"w\",\"x\":1,\"z\":1,\"color\":\"#ffaa00\"},"
-                + "{\"name\":\"B\",\"world\":\"w\",\"x\":1,\"z\":1,\"color\":\"#fa0\"},"
-                + "{\"name\":\"C\",\"world\":\"w\",\"x\":1,\"z\":1,\"color\":\"\"},"
-                + "{\"name\":\"D\",\"world\":\"w\",\"x\":1,\"z\":1}]")));
+            "[{\"id\":\"a\",\"name\":\"A\",\"world\":\"w\",\"x\":1,\"z\":1,\"color\":\"#ffaa00\"},"
+                + "{\"id\":\"b\",\"name\":\"B\",\"world\":\"w\",\"x\":1,\"z\":1,\"color\":\"#fa0\"},"
+                + "{\"id\":\"c\",\"name\":\"C\",\"world\":\"w\",\"x\":1,\"z\":1,\"color\":\"\"},"
+                + "{\"id\":\"d\",\"name\":\"D\",\"world\":\"w\",\"x\":1,\"z\":1}]")));
     }
 
     private static String wp(final String id) {
