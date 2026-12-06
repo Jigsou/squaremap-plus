@@ -3,6 +3,8 @@ package xyz.jpenilla.squaremap.common.web.httpd;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.regex.Pattern;
 import org.checkerframework.checker.nullness.qual.Nullable;
 
@@ -20,6 +22,7 @@ final class AdminDataValidator {
 
     /** @return an error message, or {@code null} if the list is valid */
     static @Nullable String validateWaypoints(final JsonArray array) {
+        final Set<String> ids = new HashSet<>();
         for (int i = 0; i < array.size(); i++) {
             final String prefix = "waypoint #" + i + ": ";
             final JsonElement el = array.get(i);
@@ -27,7 +30,13 @@ final class AdminDataValidator {
                 return prefix + "must be an object";
             }
             final JsonObject o = el.getAsJsonObject();
-            String err = requireText(o, "name", MAX_NAME_LENGTH);
+            String err = requireText(o, "id", MAX_TEXT_LENGTH);
+            if (err == null) {
+                err = uniqueId(o, ids);
+            }
+            if (err == null) {
+                err = requireText(o, "name", MAX_NAME_LENGTH);
+            }
             if (err == null) {
                 err = requireText(o, "world", MAX_WORLD_LENGTH);
             }
@@ -38,7 +47,7 @@ final class AdminDataValidator {
                 err = requireFinite(o, "z");
             }
             if (err == null) {
-                err = optionalStrings(o, "id", "icon", "color", "description");
+                err = optionalStrings(o, "icon", "color", "description");
             }
             if (err == null) {
                 err = optionalColor(o);
@@ -54,8 +63,12 @@ final class AdminDataValidator {
         return null;
     }
 
-    /** @return an error message, or {@code null} if the list is valid. Zones without {@code id} are accepted (legacy). */
+    /**
+     * @return an error message, or {@code null} if the list is valid. Zones without {@code id} are accepted (legacy),
+     *     but an id that is present must be unique.
+     */
     static @Nullable String validateZones(final JsonArray array) {
+        final Set<String> ids = new HashSet<>();
         for (int i = 0; i < array.size(); i++) {
             final String prefix = "zone #" + i + ": ";
             final JsonElement el = array.get(i);
@@ -69,6 +82,9 @@ final class AdminDataValidator {
             }
             if (err == null) {
                 err = optionalStrings(o, "id", "color");
+            }
+            if (err == null) {
+                err = uniqueId(o, ids);
             }
             if (err == null) {
                 err = optionalColor(o);
@@ -101,6 +117,19 @@ final class AdminDataValidator {
             }
         }
         return null;
+    }
+
+    /** A non-empty id must not be used by an earlier entry: deleting or editing by id would hit several entries. */
+    private static @Nullable String uniqueId(final JsonObject o, final Set<String> seen) {
+        final JsonElement el = o.get("id");
+        if (el == null || !el.isJsonPrimitive() || !el.getAsJsonPrimitive().isString() || el.getAsString().isBlank()) {
+            return null;
+        }
+        return seen.add(el.getAsString()) ? null : "id \"" + abbreviate(el.getAsString()) + "\" is used more than once";
+    }
+
+    private static String abbreviate(final String text) {
+        return text.length() <= 40 ? text : text.substring(0, 40) + "...";
     }
 
     private static @Nullable String requireText(final JsonObject o, final String key, final int maxLength) {

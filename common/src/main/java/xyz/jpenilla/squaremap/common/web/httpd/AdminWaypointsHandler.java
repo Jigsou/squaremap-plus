@@ -91,8 +91,26 @@ public final class AdminWaypointsHandler {
             }
             this.ensureListFile(this.waypointsFile, this.legacyWaypointsFile);
             this.ensureListFile(this.zonesFile, this.legacyZonesFile);
+            this.repairIds(this.waypointsFile, true, "wp_", "waypoints");
+            this.repairIds(this.zonesFile, false, "zone_", "zones");
         } catch (final IOException e) {
             Logging.logger().warn("Failed to initialize admin data files", e);
+        }
+    }
+
+    /**
+     * Saving now refuses repeated ids (and waypoints without one), so old data is repaired once at startup:
+     * the first entry keeps its id, the others get a new one. Valid ids are never changed.
+     */
+    private void repairIds(final Path file, final boolean idRequired, final String prefix, final String label) {
+        try {
+            final @Nullable String fixed = AdminDataMigration.repairIds(Files.readString(file, StandardCharsets.UTF_8), idRequired, prefix);
+            if (fixed != null) {
+                AdminAuthService.writeAtomic(file, fixed);
+                Logging.logger().info("Gave a new id to some {} that had a missing or repeated id.", label);
+            }
+        } catch (final IOException e) {
+            Logging.logger().warn("Could not check the ids in {}", file, e);
         }
     }
 

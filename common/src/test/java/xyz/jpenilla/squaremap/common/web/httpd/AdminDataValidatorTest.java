@@ -89,4 +89,40 @@ class AdminDataValidatorTest {
                 + "{\"name\":\"C\",\"world\":\"w\",\"x\":1,\"z\":1,\"color\":\"\"},"
                 + "{\"name\":\"D\",\"world\":\"w\",\"x\":1,\"z\":1}]")));
     }
+
+    private static String wp(final String id) {
+        return "{" + id + "\"name\":\"a\",\"world\":\"w\",\"x\":1,\"z\":1}";
+    }
+
+    @Test
+    void waypointsNeedAnIdThatIsText() {
+        for (final String missing : new String[]{"", "\"id\":\"\",", "\"id\":\"  \",", "\"id\":null,", "\"id\":5,"}) {
+            assertNotNull(AdminDataValidator.validateWaypoints(arr("[" + wp(missing) + "]")), missing);
+        }
+        assertNull(AdminDataValidator.validateWaypoints(arr("[" + wp("\"id\":\"wp_1\",") + "]")));
+    }
+
+    @Test
+    void waypointIdsMustBeUnique() {
+        final String error = AdminDataValidator.validateWaypoints(
+            arr("[" + wp("\"id\":\"wp_1\",") + "," + wp("\"id\":\"wp_2\",") + "," + wp("\"id\":\"wp_1\",") + "]"));
+        assertNotNull(error);
+        assertTrue(error.contains("waypoint #2"), error);
+        assertTrue(error.contains("wp_1"), error);
+        assertNull(AdminDataValidator.validateWaypoints(
+            arr("[" + wp("\"id\":\"wp_1\",") + "," + wp("\"id\":\"WP_1\",") + "]")), "ids are case sensitive");
+    }
+
+    private static String zone(final String id) {
+        return "{" + id + "\"name\":\"z\",\"world\":\"w\",\"points\":[[0,0],[1,0],[1,1]]}";
+    }
+
+    @Test
+    void zoneIdsMustBeUniqueButMayBeMissing() {
+        assertNull(AdminDataValidator.validateZones(arr("[" + zone("") + "," + zone("") + "]")), "legacy zones without id");
+        assertNull(AdminDataValidator.validateZones(arr("[" + zone("\"id\":\"a\",") + "," + zone("\"id\":\"b\",") + "]")));
+        final String error = AdminDataValidator.validateZones(arr("[" + zone("\"id\":\"a\",") + "," + zone("\"id\":\"a\",") + "]"));
+        assertNotNull(error);
+        assertTrue(error.contains("zone #1"), error);
+    }
 }
