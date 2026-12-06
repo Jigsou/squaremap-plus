@@ -3,11 +3,14 @@ package xyz.jpenilla.squaremap.common.web.httpd;
 import io.undertow.server.HttpServerExchange;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.concurrent.ConcurrentHashMap;
@@ -49,7 +52,7 @@ final class AdminAuthService {
         }
         final Path tmp = Files.createTempFile(parent != null ? parent : Path.of("."), target.getFileName() + ".", ".tmp");
         try {
-            Files.writeString(tmp, content, StandardCharsets.UTF_8);
+            writeAndSync(tmp, content.getBytes(StandardCharsets.UTF_8));
             try {
                 Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (final AtomicMoveNotSupportedException e) {
@@ -58,6 +61,30 @@ final class AdminAuthService {
         } catch (final IOException e) {
             Files.deleteIfExists(tmp);
             throw e;
+        }
+        syncDirectory(parent);
+    }
+
+    /** Writes the bytes and asks the system to put them on the disk before the file is moved into place. */
+    private static void writeAndSync(final Path file, final byte[] bytes) throws IOException {
+        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+            final ByteBuffer buffer = ByteBuffer.wrap(bytes);
+            while (buffer.hasRemaining()) {
+                channel.write(buffer);
+            }
+            channel.force(true);
+        }
+    }
+
+    /** Best effort: makes the rename itself durable. Some systems (for example Windows) cannot open a folder this way. */
+    private static void syncDirectory(final @Nullable Path directory) {
+        if (directory == null) {
+            return;
+        }
+        try (FileChannel channel = FileChannel.open(directory, StandardOpenOption.READ)) {
+            channel.force(true);
+        } catch (final IOException | UnsupportedOperationException ignored) {
+            // not supported here: the file itself was already synced
         }
     }
 
