@@ -1,4 +1,4 @@
-import { Player } from "./util/Player.js";
+import { Player, nameplateDirection } from "./util/Player.js";
 import { S } from "./Squaremap.js";
 import { fetchJSON } from "./util/fetch.ts";
 import { largestFreeRect, rectCenter } from "./util/freeArea.js";
@@ -37,9 +37,12 @@ class PlayerList {
         this.label = json.player_list_label;
         S.map.createPane("nameplate").style.zIndex = 1000;
         // Leaflet picks the side of a label ("auto") only when it is placed, so place it again after the view moved
-        S.map.on("moveend zoomend", () => {
+        // or the screen changed (a phone turned sideways, a window resized)
+        S.map.on("moveend zoomend resize", () => {
+            const direction = nameplateDirection();
             for (const player of this.players.values()) {
-                if (player.tooltip.options.direction === "auto") {
+                if (direction === "auto" || player.tooltip.options.direction !== direction) {
+                    player.tooltip.options.direction = direction;
                     player.tooltip.update();
                 }
             }

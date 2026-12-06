@@ -21,7 +21,11 @@ export class PanLimit {
         /** @type {import("../util/exploredBounds.js").Rect | null} */
         this.applied = null;
         this.timer = null;
+        /** @type {L.TileLayer | null} */
+        this.layer = null;
         S.map.options.maxBoundsViscosity = 0.8;
+        // players are always allowed to be reached, also in a part that is not rendered yet
+        window.setInterval(() => this.includePlayers(), 2000);
         S.map.on("layeradd", (e) => {
             if (e.layer instanceof SquaremapTileLayer) {
                 this.watch(e.layer);
@@ -33,6 +37,10 @@ export class PanLimit {
      * @param {L.TileLayer} layer  the tile layer of the world that was just shown
      */
     watch(layer) {
+        if (layer === this.layer) {
+            return;
+        }
+        this.layer = layer;
         this.explored = null;
         this.applied = null;
         S.map.setMaxBounds(null);
@@ -42,6 +50,24 @@ export class PanLimit {
             this.explored = extendRect(this.explored, tileBlockRect(x, y, z, maxZoom));
             this.scheduleApply();
         });
+    }
+
+    includePlayers() {
+        const world = S.worldList?.curWorld?.name;
+        if (this.explored === null || !world || !S.playerList) {
+            return;
+        }
+        let rect = this.explored;
+        for (const player of S.playerList.players.values()) {
+            if (player.world === world && player.position != null) {
+                const { x, z } = player.position;
+                rect = extendRect(rect, { minX: x, minZ: z, maxX: x, maxZ: z });
+            }
+        }
+        if (!sameRect(rect, this.explored)) {
+            this.explored = rect;
+            this.scheduleApply();
+        }
     }
 
     scheduleApply() {

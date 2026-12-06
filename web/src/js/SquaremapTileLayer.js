@@ -56,10 +56,7 @@ export const SquaremapTileLayer = L.TileLayer.extend({
                 return;
             }
             if (src !== null) {
-                if (src !== this.options.errorTileUrl) {
-                    // a tile that really exists (not the blank one for missing tiles)
-                    this.fire("squaremap:realtile", { coords });
-                }
+                this._announceRealTile(coords, src);
                 objectUrl = src;
                 tile.src = src;
                 return;
@@ -71,6 +68,18 @@ export const SquaremapTileLayer = L.TileLayer.extend({
             }
         });
         return tile;
+    },
+
+    /**
+     * Tells listeners that a tile really exists, which is not the case for the blank tile shown for missing ones.
+     *
+     * @param coords {L.Coords}
+     * @param src {string}
+     */
+    _announceRealTile: function (coords, src) {
+        if (src !== this.options.errorTileUrl) {
+            this.fire("squaremap:realtile", { coords });
+        }
     },
 
     /**
@@ -193,6 +202,8 @@ export const SquaremapTileLayer = L.TileLayer.extend({
                 URL.revokeObjectURL(src);
             }
             if (displayed()) {
+                // a blank tile can become a real one while the map is open (the area was just generated)
+                this._announceRealTile(tile.coords, src);
                 this._replaceTileElement(tile, next);
             }
         };

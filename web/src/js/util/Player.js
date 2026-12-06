@@ -25,6 +25,16 @@ function shortestAngleDiff(fromDeg, toDeg) {
     return ((((toDeg - fromDeg) % 360) + 540) % 360) - 180;
 }
 
+/**
+ * On a phone the label flips to the left of the player on the right half of the screen, so it stays visible.
+ * Same condition as the mobile rules of styles.css.
+ *
+ * @returns {"auto" | "right"}
+ */
+function nameplateDirection() {
+    return window.matchMedia("(max-width: 768px), (pointer: coarse)").matches ? "auto" : "right";
+}
+
 class Player {
     /** @type {string} */
     name;
@@ -88,8 +98,7 @@ class Player {
         this.dimension = json.dimension;
         this.tooltip = L.tooltip({
             permanent: true,
-            // on a phone the label flips to the left of the player on the right half of the screen, so it stays visible
-            direction: window.matchMedia("(max-width: 768px), (pointer: coarse)").matches ? "auto" : "right",
+            direction: nameplateDirection(),
             offset: [10, 0],
             pane: "nameplate",
             content: this.makeNameplateContent(json),
@@ -478,4 +487,4 @@ class Player {
     }
 }
 
-export { Player };
+export { Player, nameplateDirection };
