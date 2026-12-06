@@ -53,16 +53,12 @@ export class DynamicMinZoom {
             return acc;
         }
         if (
-            (layer instanceof L.Rectangle ||
-                layer instanceof L.Polygon ||
-                layer instanceof L.Polyline) &&
+            (layer instanceof L.Rectangle || layer instanceof L.Polygon || layer instanceof L.Polyline) &&
             typeof layer.getBounds === "function"
         ) {
             const b = layer.getBounds();
             if (b && b.isValid()) {
-                return acc
-                    ? acc.extend(b)
-                    : L.latLngBounds(b.getSouthWest(), b.getNorthEast());
+                return acc ? acc.extend(b) : L.latLngBounds(b.getSouthWest(), b.getNorthEast());
             }
         }
         return acc;

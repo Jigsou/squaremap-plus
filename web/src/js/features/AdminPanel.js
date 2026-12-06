@@ -114,6 +114,5 @@ export function injectAdminPanel({ zones, pings }) {
         void zones.loadZones();
     }
 
-
     return true;
 }

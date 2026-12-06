@@ -19,13 +19,7 @@ export class MapContextMenu {
         S.map.on("contextmenu", (e) => {
             e.originalEvent.preventDefault();
             const pt = S.toPoint(e.latlng);
-            this.show(
-                e.originalEvent.clientX,
-                e.originalEvent.clientY,
-                Math.floor(pt.x),
-                Math.floor(pt.y),
-                e.latlng,
-            );
+            this.show(e.originalEvent.clientX, e.originalEvent.clientY, Math.floor(pt.x), Math.floor(pt.y), e.latlng);
         });
         document.addEventListener("click", () => this.hide());
     }

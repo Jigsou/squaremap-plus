@@ -39,12 +39,7 @@ export class LayersBridge {
             }
 
             this.bindSpawnToWaypoints(settings);
-            this.injectProxyToggle(
-                settings,
-                "mc-layer-worldborder",
-                "Show world border",
-                (n) => n.includes("border"),
-            );
+            this.injectProxyToggle(settings, "mc-layer-worldborder", "Show world border", (n) => n.includes("border"));
             this.injectProxyToggle(
                 settings,
                 "mc-layer-players",

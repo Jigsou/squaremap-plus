@@ -59,7 +59,10 @@ export class ZoneEditor {
                 return;
             }
             if (!this.isInDrawWorld()) {
-                this.setZoneStatus("This zone belongs to another world. Go back to it, or press Esc to cancel.", "#ffaa00");
+                this.setZoneStatus(
+                    "This zone belongs to another world. Go back to it, or press Esc to cancel.",
+                    "#ffaa00",
+                );
                 return;
             }
             const pt = S.toPoint(e.latlng);
@@ -263,7 +266,8 @@ export class ZoneEditor {
         if (hint) {
             if (this.drawingZone) {
                 const keys = document.createElement("div");
-                keys.textContent = "Click the map to add points, drag a point to move it, Backspace to undo, Enter to finish, Esc to cancel.";
+                keys.textContent =
+                    "Click the map to add points, drag a point to move it, Backspace to undo, Enter to finish, Esc to cancel.";
                 const count = document.createElement("div");
                 count.textContent = n < 3 ? `Points: ${n} (at least 3 needed)` : `Points: ${n}`;
                 count.style.color = n < 3 ? "#ffaa00" : "#55ff55";
@@ -352,7 +356,10 @@ export class ZoneEditor {
         if (draft.editingId) {
             const base = draft.baseItems.find((z) => z.id === draft.editingId);
             if (!base) {
-                this.setZoneStatus("This zone is not in the list you started from. Click Cancel, then edit it again.", "#ff5555");
+                this.setZoneStatus(
+                    "This zone is not in the list you started from. Click Cancel, then edit it again.",
+                    "#ff5555",
+                );
                 return;
             }
             const points = this.drawPoints.length >= 3 ? this.drawPoints.map((p) => [...p]) : base.points;
@@ -445,7 +452,10 @@ export class ZoneEditor {
         if (oldId && !latest) {
             this.setZoneStatus("This zone was deleted meanwhile: saving will add it as new.", "#ffaa00");
         } else if (latest) {
-            this.setZoneStatus(`Latest saved name: "${latest.name}". Your draft is kept: review, then Save.`, "#ffaa00");
+            this.setZoneStatus(
+                `Latest saved name: "${latest.name}". Your draft is kept: review, then Save.`,
+                "#ffaa00",
+            );
         } else {
             this.setZoneStatus("Draft moved onto the latest list: review, then Save.", "#ffaa00");
         }
@@ -469,7 +479,9 @@ export class ZoneEditor {
             return;
         }
         this.setZoneStatus(
-            result.status === "conflict" ? "Zones changed meanwhile: check the list and delete again." : describeSaveFailure(result),
+            result.status === "conflict"
+                ? "Zones changed meanwhile: check the list and delete again."
+                : describeSaveFailure(result),
             "#ff5555",
         );
         if (result.status === "conflict") {

@@ -25,7 +25,26 @@ L.SVG.include({
             phi = layer._tiltDeg,
             endPoint = layer._endPointParams;
 
-        var d = "M" + endPoint.x0 + "," + endPoint.y0 + "A" + rx + "," + ry + "," + phi + "," + endPoint.largeArc + "," + endPoint.sweep + "," + endPoint.x1 + "," + endPoint.y1 + " z";
+        var d =
+            "M" +
+            endPoint.x0 +
+            "," +
+            endPoint.y0 +
+            "A" +
+            rx +
+            "," +
+            ry +
+            "," +
+            phi +
+            "," +
+            endPoint.largeArc +
+            "," +
+            endPoint.sweep +
+            "," +
+            endPoint.x1 +
+            "," +
+            endPoint.y1 +
+            " z";
         this._setPath(layer, d);
     },
 });
@@ -106,7 +125,10 @@ L.Ellipse = L.Path.extend({
             latRadius = this._getLatRadius(),
             latlng = this._latlng;
 
-        return new L.LatLngBounds([latlng.lat - latRadius, latlng.lng - lngRadius], [latlng.lat + latRadius, latlng.lng + lngRadius]);
+        return new L.LatLngBounds(
+            [latlng.lat - latRadius, latlng.lng - lngRadius],
+            [latlng.lat + latRadius, latlng.lng + lngRadius],
+        );
     },
 
     // @method setLatLng(latLng: LatLng): this

@@ -200,7 +200,8 @@ export class AdminEditor {
                 return;
             }
             if (!/^[\x20-\x7E]+$/.test(newPwd)) {
-                this.pwdChangeHint.textContent = "Use plain ASCII characters only (no accents, emoji or other alphabets)";
+                this.pwdChangeHint.textContent =
+                    "Use plain ASCII characters only (no accents, emoji or other alphabets)";
                 this.pwdChangeHint.style.color = "#ff5555";
                 return;
             }

@@ -63,7 +63,9 @@ img.leaflet-tile {
     font-size: 11px;
     font-weight: 700;
     text-shadow: 1px 1px 0 #000000;
-    transition: opacity 0.16s ease, transform 0.16s ease;
+    transition:
+        opacity 0.16s ease,
+        transform 0.16s ease;
 }
 #mc-toast.show {
     opacity: 1;
@@ -263,7 +265,9 @@ div.leaflet-control-layers.coordinates {
     image-rendering: pixelated;
     border: 1.5px solid #0a0a0a;
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
-    transition: transform 0.12s ease, border-color 0.12s ease;
+    transition:
+        transform 0.12s ease,
+        border-color 0.12s ease;
 }
 .mc-offscreen-name {
     font-family: Consolas, "Courier New", monospace;
@@ -393,7 +397,10 @@ div.leaflet-control-layers.coordinates {
     box-shadow: none !important;
     padding: 0 !important;
     color: #ffdd66 !important;
-    font: 700 11px/1 Consolas, "Courier New", monospace !important;
+    font:
+        700 11px/1 Consolas,
+        "Courier New",
+        monospace !important;
     text-shadow:
         1px 1px 0 #000000,
         -1px -1px 0 #000000,
@@ -557,7 +564,9 @@ div.leaflet-control-layers.coordinates {
     box-shadow:
         inset 1px 1px 0 rgba(255, 255, 255, 0.12),
         0 2px 6px rgba(0, 0, 0, 0.8);
-    transition: padding 0.15s ease, gap 0.15s ease;
+    transition:
+        padding 0.15s ease,
+        gap 0.15s ease;
 }
 .mc-waypoint-pin:hover {
     gap: 6px;
@@ -585,7 +594,9 @@ div.leaflet-control-layers.coordinates {
     letter-spacing: 0.4px;
     color: #ffffff;
     text-shadow: 1px 1px 0 #000000;
-    transition: max-width 0.18s ease, opacity 0.15s ease;
+    transition:
+        max-width 0.18s ease,
+        opacity 0.15s ease;
 }
 .mc-waypoint-pin:hover .mc-wp-name {
     max-width: 180px;

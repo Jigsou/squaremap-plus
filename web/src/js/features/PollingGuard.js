@@ -1,10 +1,4 @@
-const POLL_ENDPOINTS = [
-    "tiles/chat.json",
-    "tiles/stats.json",
-    "api/pings",
-    "api/waypoints",
-    "api/zones",
-];
+const POLL_ENDPOINTS = ["tiles/chat.json", "tiles/stats.json", "api/pings", "api/waypoints", "api/zones"];
 
 let installed = false;
 

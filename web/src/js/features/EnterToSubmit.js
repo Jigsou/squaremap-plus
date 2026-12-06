@@ -55,7 +55,9 @@ export function initEnterToSubmit({ onZoneNameEnter }) {
             }
             return (
                 buttons.find((b) => b.classList.contains("active")) ||
-                buttons.find((b) => /login|unlock|save|update|set|add|go|send|apply|confirm/i.test(b.textContent || "")) ||
+                buttons.find((b) =>
+                    /login|unlock|save|update|set|add|go|send|apply|confirm/i.test(b.textContent || ""),
+                ) ||
                 buttons[buttons.length - 1]
             );
         };

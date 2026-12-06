@@ -234,7 +234,9 @@ class Player {
         }
     }
     getHeadUrl() {
-        return S.worldList.curWorld.player_tracker.nameplates.heads_url.replace(/{uuid}/g, this.uuid).replace(/{name}/g, this.name);
+        return S.worldList.curWorld.player_tracker.nameplates.heads_url
+            .replace(/{uuid}/g, this.uuid)
+            .replace(/{name}/g, this.name);
     }
     getFallbackHeadUrl() {
         return `https://mc-heads.net/avatar/${encodeURIComponent(this.name)}/16`;
@@ -339,11 +341,23 @@ class Player {
             return;
         }
         const armor = this.tooltip.getContent().querySelectorAll(".armor")[0];
-        if (resetOnMismatch(player, armor !== undefined, S.worldList.curWorld.player_tracker.nameplates.show_armor && player.armor != null)) {
+        if (
+            resetOnMismatch(
+                player,
+                armor !== undefined,
+                S.worldList.curWorld.player_tracker.nameplates.show_armor && player.armor != null,
+            )
+        ) {
             return;
         }
         const health = this.tooltip.getContent().querySelectorAll(".health")[0];
-        if (resetOnMismatch(player, health !== undefined, S.worldList.curWorld.player_tracker.nameplates.show_health && player.health != null)) {
+        if (
+            resetOnMismatch(
+                player,
+                health !== undefined,
+                S.worldList.curWorld.player_tracker.nameplates.show_health && player.health != null,
+            )
+        ) {
             return;
         }
         const statsText = this.formatStats(player);
