@@ -1,6 +1,6 @@
 # squaremap-plus
 
-A customized fork of [jpenilla/squaremap](https://github.com/jpenilla/squaremap) for **Minecraft Fabric 26.3**, featuring a dark Minecraft-inspired UI, live server chat & admin broadcasts, shared waypoints & territory zones, real-time map pings, off-screen player indicators, hover biome lookup, visual day/night cycle, and interactive map tools.
+A live web map for **Minecraft Fabric 26.3**, built on top of [squaremap](https://github.com/jpenilla/squaremap) and developed independently. It features a dark Minecraft-inspired UI, live server chat & admin broadcasts, shared waypoints & territory zones, real-time map pings, off-screen player indicators, hover biome lookup, visual day/night cycle, and interactive map tools.
 
 <img width="3838" height="1917" alt="image" src="https://github.com/user-attachments/assets/daffe902-7265-4ed2-bb10-02c684143f49" />
 
@@ -79,7 +79,7 @@ the admin login for everyone for a minute.
 
 ## Building from Source
 
-> Only **Fabric 26.3** is actively maintained and tested in this fork.
+> Only **Fabric 26.3** is actively maintained and tested in this project.
 
 ### Requirements
 - **Java 25** (e.g. Eclipse Temurin 25)
@@ -106,4 +106,4 @@ The compiled Fabric mod JAR will be located in `fabric/build/libs/`.
 ---
 
 ## Credits
-Based on [squaremap](https://github.com/jpenilla/squaremap) by **jpenilla** and contributors, licensed under the MIT License.
+Based on [squaremap](https://github.com/jpenilla/squaremap) by **jpenilla** and contributors, licensed under the MIT License (see `LICENSE`). squaremap-plus is developed independently by **Jigsou**.
