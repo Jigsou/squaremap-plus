@@ -56,6 +56,10 @@ export const SquaremapTileLayer = L.TileLayer.extend({
                 return;
             }
             if (src !== null) {
+                if (src !== this.options.errorTileUrl) {
+                    // a tile that really exists (not the blank one for missing tiles)
+                    this.fire("squaremap:realtile", { coords });
+                }
                 objectUrl = src;
                 tile.src = src;
                 return;

@@ -5,6 +5,7 @@ import { ZonesToggle } from "./features/ZonesToggle.js";
 import { LayersBridge } from "./features/LayersBridge.js";
 import { SettingsOrganizer } from "./features/SettingsOrganizer.js";
 import { DynamicMinZoom } from "./features/DynamicMinZoom.js";
+import { PanLimit } from "./features/PanLimit.js";
 
 class MapPolish {
     constructor() {
@@ -15,6 +16,7 @@ class MapPolish {
         this.layersBridge = new LayersBridge();
         this.settingsOrganizer = new SettingsOrganizer();
         this.dynamicMinZoom = new DynamicMinZoom();
+        this.panLimit = new PanLimit();
     }
 }
 
