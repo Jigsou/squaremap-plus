@@ -1,6 +1,7 @@
 import { Player } from "./util/Player.js";
 import { S } from "./Squaremap.js";
 import { fetchJSON } from "./util/fetch.ts";
+import { largestFreeRect, rectCenter } from "./util/freeArea.js";
 
 /** @typedef {import("./types.ts").PlayersData} PlayersData */
 
@@ -19,6 +20,8 @@ class PlayerList {
     label;
     /** @type {PlayersData | null} */
     jsonCache;
+    /** @type {boolean} */
+    recenterQueued;
 
     /**
      * @param {Settings_UI_Sidebar} json
@@ -30,6 +33,7 @@ class PlayerList {
         this.following = null;
         this.firstTick = true;
         this.isZooming = false;
+        this.recenterQueued = false;
         this.label = json.player_list_label;
         S.map.createPane("nameplate").style.zIndex = 1000;
 
@@ -54,6 +58,7 @@ class PlayerList {
                 this.followPlayerMarker(null);
             }
         });
+        window.addEventListener("resize", () => this.recenterFollowed());
     }
     updateOverlapCompact() {
         const autoCompact = S.sidebar?.autoCompactOverlap ?? true;
@@ -142,12 +147,50 @@ class PlayerList {
         if (this.isZooming || S.worldList.curWorld?.name !== player.world || player.position == null) {
             return;
         }
-        const target = S.toLatLng(player.position.x, player.position.z);
-        const current = S.map.getCenter();
-        if (Math.abs(current.lat - target.lat) < 0.0001 && Math.abs(current.lng - target.lng) < 0.0001) {
+        const wanted = this.focusPoint();
+        const now = S.map.latLngToContainerPoint(S.toLatLng(player.position.x, player.position.z));
+        const dx = now.x - wanted.x;
+        const dy = now.y - wanted.y;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
             return;
         }
-        S.map.panTo(target, { animate, duration: 0.2, noMoveStart: true });
+        S.map.panBy([dx, dy], { animate, duration: 0.2, noMoveStart: true });
+    }
+    /**
+     * Where a followed player should be on the map (in map pixels): the middle of the largest part of the map
+     * that the menu does not cover. With no menu open this is the exact center of the map.
+     */
+    focusPoint() {
+        const size = S.map.getSize();
+        const view = { left: 0, top: 0, right: size.x, bottom: size.y };
+        const covers = [];
+        const menu = S.sidebar?.sidebar;
+        if (menu != null && menu.classList.contains("show")) {
+            const origin = S.map.getContainer().getBoundingClientRect();
+            const r = menu.getBoundingClientRect();
+            covers.push({
+                left: r.left - origin.left,
+                top: r.top - origin.top,
+                right: r.right - origin.left,
+                bottom: r.bottom - origin.top,
+            });
+        }
+        return rectCenter(largestFreeRect(view, covers));
+    }
+    /** Moves the view again to the followed player, for example after the menu opened or closed. */
+    recenterFollowed() {
+        if (this.following == null || this.recenterQueued) {
+            return;
+        }
+        this.recenterQueued = true;
+        // Next frame: the menu has finished changing its size by then.
+        requestAnimationFrame(() => {
+            this.recenterQueued = false;
+            const player = this.following == null ? null : this.players.get(this.following);
+            if (player != null) {
+                this.panToPlayer(player, true);
+            }
+        });
     }
     /**
      * @param {Player} player

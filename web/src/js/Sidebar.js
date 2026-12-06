@@ -485,6 +485,8 @@ class Sidebar {
         if (!show) {
             this.gearBtn.classList.remove("active");
         }
+        // A followed player is kept in the middle of the part of the map the menu does not cover.
+        S.playerList?.recenterFollowed();
     }
     remove() {
         if (this.statsTimer != null) {
